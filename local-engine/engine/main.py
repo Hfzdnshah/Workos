@@ -201,6 +201,13 @@ def ui():
     return Response("AI Command Office Local Engine is running.\nOpen http://127.0.0.1:%d/office for the Office (new tabs), or use your hosted Office and paste the token." % config.PORT, media_type="text/plain")
 
 
+def _build():
+    try:
+        import subprocess
+        return subprocess.run(["git", "-C", str(_root.parent), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=3).stdout.strip() or "no-git"
+    except Exception: return "no-git"
+
+
 @app.get("/office")
 def office():
     """Office UI served from this engine (same origin: no browser localhost-permission issues). Cloud-only features need the hosted site."""
@@ -210,6 +217,7 @@ def office():
         h = h.replace("/*ENGINE_UI_SCRIPT*/", (_worker / "engine-ui.js").read_text(encoding="utf-8").replace("</script", "<\\/script"))
     except OSError:
         raise HTTPException(404, "app/worker not found next to local-engine; download the whole repository ZIP")
+    h = h.replace("</body>", "<script>document.title+=' · build %s'</script></body>" % _build(), 1)
     return Response(h, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
