@@ -62,7 +62,12 @@ def face_track(ctx, path, a, b, step=0.25):
     import cv2
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened(): raise RuntimeError("OpenCV cannot open video")
-    casc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    try:
+        casc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        if casc.empty(): raise RuntimeError("cascade file missing")
+    except Exception as e:      # broken/partial OpenCV install: fall back to centre crop instead of failing the render
+        cap.release(); ctx.log(f"face detection unavailable ({e}); using centre crop. Fix: pip uninstall -y opencv-python opencv-contrib-python && pip install --force-reinstall opencv-python-headless")
+        return [(0, None), (b - a, None)]
     pts, prev, t = [], None, a
     n = max(1, int((b - a) / step))
     while t < b:

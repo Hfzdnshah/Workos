@@ -98,6 +98,8 @@ class JobReq(BaseModel): type: str; params: dict = {}
 def _resolve(params):
     for k in ("path", "source"):
         v = params.get(k)
+        if isinstance(v, str) and not v.strip():
+            raise HTTPException(400, "No video selected. Import one in Media Library, then pick it from the Video dropdown.")
         if isinstance(v, str) and not Path(v).is_absolute(): params[k] = str(config.MEDIA / Path(v).name)
     for b in params.get("broll") or []:
         if not Path(b["path"]).is_absolute(): b["path"] = str(config.MEDIA / Path(b["path"]).name)
