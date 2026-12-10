@@ -41,7 +41,10 @@ if exist "%~dp0Install-Caveman-for-Codex.cmd" call "%~dp0Install-Caveman-for-Cod
 set "OFFICE_POOL=%~dp0."
 
 :managed
-if not exist "%OFFICE_POOL%\" mkdir "%OFFICE_POOL%" || goto failed
+if exist "%OFFICE_POOL%\" goto checkout_pool_ready
+mkdir "%OFFICE_POOL%" || goto failed
+
+:checkout_pool_ready
 set "OFFICE_INDEX=0"
 
 :choose_checkout
@@ -62,7 +65,7 @@ if not defined OFFICE_BUNDLE goto clone_online
 if errorlevel 1 goto update_failed
 "%OFFICE_GIT%" -C "%OFFICE_REPO%" remote set-url origin "%OFFICE_REMOTE%"
 if errorlevel 1 goto update_failed
-goto launch
+goto update
 
 :clone_online
 "%OFFICE_GIT%" clone --branch "%OFFICE_BRANCH%" --single-branch "%OFFICE_REMOTE%" "%OFFICE_REPO%"
@@ -128,11 +131,22 @@ exit /b 1
 
 :check_checkout
 if not exist "%OFFICE_REPO%\.git" exit /b 1
-rem Compare values inside Git/findstr so remote config never becomes shell code.
-"%OFFICE_GIT%" -C "%OFFICE_REPO%" symbolic-ref --quiet HEAD 2>nul | "%SystemRoot%\System32\findstr.exe" /i /l /x /c:"refs/heads/%OFFICE_BRANCH%" >nul
-if errorlevel 1 exit /b 1
-"%OFFICE_GIT%" -C "%OFFICE_REPO%" config --get remote.origin.url 2>nul | "%SystemRoot%\System32\findstr.exe" /i /l /x /c:"%OFFICE_REMOTE%" /c:"https://github.com/Hfzdnshah/Workos" /c:"git@github.com:Hfzdnshah/Workos.git" >nul
-exit /b %errorlevel%
+set "OFFICE_CHECK=%TEMP%\Workos-check-%RANDOM%-%RANDOM%.txt"
+rem Capture the ref and remote without a CMD pipeline or interpolation as shell code.
+"%OFFICE_GIT%" -C "%OFFICE_REPO%" symbolic-ref --quiet HEAD >"%OFFICE_CHECK%" 2>nul
+if errorlevel 1 goto checkout_mismatch
+"%SystemRoot%\System32\findstr.exe" /i /l /x /c:"refs/heads/%OFFICE_BRANCH%" "%OFFICE_CHECK%" >nul
+if errorlevel 1 goto checkout_mismatch
+"%OFFICE_GIT%" -C "%OFFICE_REPO%" config --get remote.origin.url >"%OFFICE_CHECK%" 2>nul
+if errorlevel 1 goto checkout_mismatch
+"%SystemRoot%\System32\findstr.exe" /i /l /x /c:"%OFFICE_REMOTE%" /c:"https://github.com/Hfzdnshah/Workos" /c:"git@github.com:Hfzdnshah/Workos.git" "%OFFICE_CHECK%" >nul
+if errorlevel 1 goto checkout_mismatch
+del "%OFFICE_CHECK%" >nul 2>nul
+exit /b 0
+
+:checkout_mismatch
+del "%OFFICE_CHECK%" >nul 2>nul
+exit /b 1
 
 :update_failed
 echo.

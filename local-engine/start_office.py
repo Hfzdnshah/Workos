@@ -1,4 +1,5 @@
 """Launch the user's local Office and prepare Ollama when it is installed."""
+import errno
 import json
 import os
 from pathlib import Path
@@ -117,10 +118,19 @@ def _open_office():
 
 
 def _port_occupied():
-    try:
-        with socket.create_connection((config.HOST, config.PORT), timeout=1):
-            return True
-    except ConnectionRefusedError:
+    # Test whether the engine can bind. On Windows a connection to a free port
+    # can time out instead of returning ConnectionRefusedError.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        if sys.platform == "win32":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            listener.bind((config.HOST, config.PORT))
+        except OSError as error:
+            if error.errno == errno.EADDRINUSE or getattr(error, "winerror", None) in (10013, 10048):
+                return True
+            raise
         return False
 
 
@@ -137,9 +147,11 @@ def main():
         _prepare_ollama_safely()
         return 0
     if _port_occupied():
-        print(f"Another program is using {ENGINE_URL}. Close that program before starting Office.")
+        print(f"Office cannot bind to {ENGINE_URL}. The port is in use or reserved.")
+        print("Close any old Office engine window and run Start-Office.cmd again.")
         return 1
 
+    print(f"Starting Local Engine at {ENGINE_URL} ...")
     engine = subprocess.Popen([sys.executable, "-u", str(HERE / "run_engine.py")], cwd=HERE)
     try:
         deadline = time.monotonic() + 30
@@ -152,7 +164,10 @@ def main():
                 Thread(target=_prepare_ollama_safely, daemon=True).start()
                 return engine.wait()
             time.sleep(0.35)
-        print("Office engine failed to become ready. Check the engine message above.")
+        if engine.returncode is None:
+            print(f"Local Engine did not respond at {ENGINE_URL}/health within 30 seconds.")
+        else:
+            print(f"Local Engine exited with code {engine.returncode}. Check the engine message above.")
         return 1
     except KeyboardInterrupt:
         return 0
