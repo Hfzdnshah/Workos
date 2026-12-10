@@ -9,14 +9,18 @@ def models():
 
 def chat(prompt, model=None, system=None, json_mode=False, timeout=300):
     """Local Ollama only. Raises if Ollama is down or the model is missing (no silent paid fallback)."""
-    have = models()
+    try: have = models()
+    except httpx.HTTPError as e:
+        raise RuntimeError(f"Ollama is not running at {config.OLLAMA_URL} (install from ollama.com, then `ollama serve` and `ollama pull llama3.2:3b`): {e or type(e).__name__}")
     if not have: raise RuntimeError("Ollama is running but has no models (ollama pull <model>)")
     model = model if model in have else have[0]
     body = {"model": model, "stream": False, "messages": ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]}
     if json_mode: body["format"] = "json"
     r = httpx.post(config.OLLAMA_URL + "/api/chat", json=body, timeout=timeout); r.raise_for_status()
     txt = r.json()["message"]["content"]
-    return json.loads(txt) if json_mode else txt
+    if not json_mode: return txt
+    try: return json.loads(txt)
+    except ValueError: raise RuntimeError("the local model did not return valid JSON; try again or pick a larger model")
 
 
 def rerank_clips(cands, model=None):

@@ -26,7 +26,9 @@ def h_transcribe(ctx, p):
     path = _safe_media(p["path"]); info = media.probe(path); rec = hardware.recommend()
     model = p.get("model") or rec["whisper_model"]
     ctx.log(f"loading Whisper '{model}' on {rec['whisper_device']} ({rec['whisper_compute']}); cached={hardware.whisper_cached(model)}")
-    wm = WhisperModel(model, device=p.get("device", rec["whisper_device"]), compute_type=rec["whisper_compute"])
+    try: wm = WhisperModel(model, device=p.get("device", rec["whisper_device"]), compute_type=rec["whisper_compute"])
+    except Exception as e:
+        raise RuntimeError(f"could not load Whisper model '{model}' ({'cached' if hardware.whisper_cached(model) else 'not downloaded yet; needs internet access to huggingface.co once'}): {e}")
     ctx.check()
     it, ti = wm.transcribe(str(path), language=p.get("language"), word_timestamps=True, vad_filter=True)
     ctx.log(f"language={ti.language} p={ti.language_probability:.2f}")

@@ -149,11 +149,17 @@ def render_clip(ctx, p, segs, out_mp4, preview=False):
         vl.append(f"[v{i}][a{i}]")
     # crop first (t is clip-relative because -ss precedes -i), then split the stream per kept segment and cut
     outs_v = "".join(f"[cv{i}]" for i in range(n)); outs_a = "".join(f"[as{i}]" for i in range(n))
-    g = f"[0:v]{vf},split={n}{outs_v};[0:a]asplit={n}{outs_a};" + ";".join(chains)
+    if info["has_audio"]: a_in = "[0:a]"
+    else:   # silent source: synthesise silence so the audio graph still works
+        a_in = "[asil]"; notes["audio"] = "source has no audio track; output is silent"
+    g = (("" if info["has_audio"] else f"anullsrc=channel_layout=stereo:sample_rate=44100,atrim=0:{dur:.3f}[asil];")
+         + f"[0:v]{vf},split={n}{outs_v};{a_in}asplit={n}{outs_a};" + ";".join(chains))
     g += f";{''.join(vl)}concat=n={n}:v=1:a=1[vc][ac]"
     last = "vc"
     inputs = ["-ss", a, "-t", dur, "-i", src]
     for k, br in enumerate(p.get("broll") or []):
+        if not Path(br["path"]).is_file(): raise FileNotFoundError(f"B-roll file not found: {br['path']}")
+        if float(br["end"]) <= float(br["start"]): raise ValueError("B-roll end must be after start")
         ip = ["-loop", "1", "-t", br["end"]] if Path(br["path"]).suffix.lower() in (".png", ".jpg", ".jpeg") else ["-stream_loop", "-1", "-t", br["end"]]
         inputs += [*ip, "-i", br["path"]]; n = k + 1
         g += (f";[{n}:v]scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setpts=PTS-STARTPTS+{br['start']}/TB[b{k}]"

@@ -60,7 +60,10 @@ class ImportReq(BaseModel): path: str; copy_file: bool = False
 
 @app.post("/api/files/import", dependencies=[Depends(auth)])
 def import_path(r: ImportReq):
-    src = Path(r.path).expanduser()
+    raw = r.path.strip().strip('"\'').strip()   # Windows "Copy as path" wraps in quotes
+    if not raw: raise HTTPException(400, "No file path given. Paste the full path of a video on this computer, e.g. C:\\Videos\\clip.mp4")
+    src = Path(raw).expanduser()
+    if src.is_dir(): raise HTTPException(400, "That path is a folder. Give the full path of a video file.")
     if not src.is_file(): raise HTTPException(404, "file not found on this computer")
     dst = config.MEDIA / _name(src.name)
     if r.copy_file: shutil.copy2(src, dst)
@@ -95,22 +98,47 @@ def delete(kind: str, name: str): _file(kind, name).unlink(); return {"deleted":
 class JobReq(BaseModel): type: str; params: dict = {}
 
 
-def _resolve(params):
+NO_VIDEO = "No video selected. Import one in Media Library, then pick it from the Video dropdown."
+NEEDS = {"probe": "path", "scenes": "path", "transcribe": "path", "render": "source", "preview": "source"}
+
+
+def _resolve(params, need=None, top=True):
+    if not isinstance(params, dict): raise HTTPException(400, "params must be an object")
+    if need and not params.get(need): raise HTTPException(400, NO_VIDEO)
     for k in ("path", "source"):
         v = params.get(k)
-        if isinstance(v, str) and not v.strip():
-            raise HTTPException(400, "No video selected. Import one in Media Library, then pick it from the Video dropdown.")
+        if v is not None and (not isinstance(v, str) or not v.strip()): raise HTTPException(400, NO_VIDEO)
         if isinstance(v, str) and not Path(v).is_absolute(): params[k] = str(config.MEDIA / Path(v).name)
     for b in params.get("broll") or []:
+        if not isinstance(b, dict) or not b.get("path") or "start" not in b or "end" not in b:
+            raise HTTPException(400, "each B-roll item needs path, start and end")
         if not Path(b["path"]).is_absolute(): b["path"] = str(config.MEDIA / Path(b["path"]).name)
-    for c in params.get("clips") or []: _resolve(c)
+    if isinstance(params.get("defaults"), dict): _resolve(params["defaults"], top=False)
+    for c in params.get("clips") or []:
+        _resolve(c, top=False)
+    return params
+
+
+def _validate(jtype, params):
+    _resolve(params, NEEDS.get(jtype))
+    if jtype in ("render", "preview", "batch"):
+        for c in ([params] if jtype != "batch" else [{**(params.get("defaults") or {}), **c} for c in params.get("clips") or []]):
+            if not c.get("source"): raise HTTPException(400, NO_VIDEO)
+            try:
+                if float(c["end"]) <= float(c["start"]): raise HTTPException(400, "clip end must be after start")
+            except (KeyError, TypeError, ValueError): raise HTTPException(400, "clip needs numeric start and end (seconds)")
+            if c.get("format", "portrait") not in ("portrait", "landscape", "square"): raise HTTPException(400, "format must be portrait, landscape or square")
+    if jtype == "batch" and not params.get("clips"): raise HTTPException(400, "batch needs at least one clip")
+    if jtype == "highlights" and not isinstance(params.get("segments"), list): raise HTTPException(400, "highlights needs a segments list (transcribe or import subtitles first)")
+    for k in ({NEEDS[jtype]} if jtype in NEEDS else set()):
+        if not Path(params[k]).is_file(): raise HTTPException(404, f"{Path(params[k]).name} is not in the engine media library. Import or upload it first.")
     return params
 
 
 @app.post("/api/jobs", dependencies=[Depends(auth)])
 def new_job(r: JobReq):
     if r.type not in jobs.HANDLERS: raise HTTPException(400, f"unknown job type; have {sorted(jobs.HANDLERS)}")
-    return {"id": jobs.submit(r.type, _resolve(r.params))}
+    return {"id": jobs.submit(r.type, _validate(r.type, r.params))}
 
 
 @app.get("/api/jobs", dependencies=[Depends(auth)])
@@ -149,12 +177,17 @@ def parse(r: TextReq):
 
 @app.post("/api/transcript/export", dependencies=[Depends(auth)])
 def export(r: dict):
-    cues = tp.build_cues([w for s in r["segments"] for w in s["words"]])
+    try: cues = tp.build_cues([w for s in r["segments"] for w in s["words"]])
+    except (KeyError, TypeError): raise HTTPException(400, "body must be {segments:[{words:[{word,start,end}]}]}")
+    if not cues: raise HTTPException(400, "no words in transcript to export")
     return {"srt": tp.to_srt(cues), "vtt": tp.to_vtt(cues)}
 
 
 @app.post("/api/content/generate", dependencies=[Depends(auth)])
 def gen(r: dict):
+    if r.get("platform") not in content.PLATFORMS: raise HTTPException(400, f"platform must be one of {sorted(content.PLATFORMS)}")
+    if r.get("lang", "en") not in content.LANGS: raise HTTPException(400, f"lang must be one of {sorted(content.LANGS)}")
+    if r.get("framework", "AIDA") not in content.FRAMEWORKS: raise HTTPException(400, f"framework must be one of {sorted(content.FRAMEWORKS)}")
     try: return content.generate(r)
     except Exception as e: raise HTTPException(503, f"local LLM unavailable: {e}")
 
@@ -193,6 +226,8 @@ def pub_list(): return publisher.list_posts()
 
 @app.post("/api/publish/posts", dependencies=[Depends(auth)])
 def pub_create(p: dict):
+    if not isinstance(p, dict) or not all(isinstance(p.get(k), str) for k in ("platform", "content")):
+        raise HTTPException(422, "platform and content are required")
     post, errs = publisher.create(p)
     if errs: raise HTTPException(409 if errs[0].startswith("duplicate") else 422, "; ".join(errs))
     return post
@@ -208,13 +243,13 @@ def pub_approve(pid: str):
 @app.post("/api/publish/posts/{pid}/cancel", dependencies=[Depends(auth)])
 def pub_cancel(pid: str):
     p, err = publisher.cancel(pid)
-    if err: raise HTTPException(409, err)
+    if err: raise HTTPException(404 if not p else 409, err)
     return p
 
 
 @app.post("/api/publish/posts/{pid}/publish", dependencies=[Depends(auth)])
-def pub_publish(pid: str, body: dict):
-    p, err, code = publisher.publish(pid, body.get("confirm"))
+def pub_publish(pid: str, body: dict = None):
+    p, err, code = publisher.publish(pid, (body or {}).get("confirm"))
     if err: raise HTTPException(code, err)
     return p
 
@@ -225,6 +260,6 @@ def pub_log(pid: str): return publisher.log(pid)
 
 @app.post("/api/product/extract", dependencies=[Depends(auth)])
 def prod_extract(r: dict):
-    try: return product.extract(r.get("url", ""))
+    try: return product.extract((r.get("url") or "").strip())
     except (ValueError, PermissionError, RuntimeError) as e: raise HTTPException(422, str(e))
     except Exception as e: raise HTTPException(502, f"could not fetch page: {e}; enter details manually")

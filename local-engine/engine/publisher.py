@@ -31,6 +31,7 @@ def _h(p): return hashlib.sha256(json.dumps([p["platform"], p.get("account_id"),
 
 def validate(p):
     errs = []
+    if not isinstance(p.get("content"), str): return ["content required"]
     if p["platform"] not in LIMITS: errs.append(f"platform '{p['platform']}' not supported (have {sorted(LIMITS)})")
     elif len(p["content"]) > LIMITS[p["platform"]]: errs.append(f"content {len(p['content'])} chars > {p['platform']} limit {LIMITS[p['platform']]}")
     if p["platform"] in NEEDS_MEDIA and not p.get("media_url"): errs.append(f"{p['platform']} requires a public media_url (local files are not uploaded by the engine yet)")
