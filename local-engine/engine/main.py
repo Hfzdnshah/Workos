@@ -5,9 +5,9 @@ from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
-from . import config, content, handlers, hardware, jobs, product, publisher, textproc as tp
+from . import config, content, handlers, hardware, jobs, montage, product, publisher, textproc as tp
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 TOKEN = config.get_token()
 app = FastAPI(title="AI Command Office Local Engine", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=config.ALLOWED_ORIGINS, allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
@@ -118,7 +118,9 @@ class JobReq(BaseModel): type: str; params: dict = {}
 
 
 NO_VIDEO = "Choose a source file or add one using Add media."
-NEEDS = {"probe": "path", "scenes": "path", "transcribe": "path", "render": "source", "preview": "source"}
+MONTAGE_JOBS = {"gameplay_scan", "montage_preview", "montage_render"}
+NEEDS = {"probe": "path", "scenes": "path", "transcribe": "path", "render": "source", "preview": "source",
+         **dict.fromkeys(MONTAGE_JOBS, "source")}
 
 
 def _resolve(params, need=None, top=True):
@@ -140,6 +142,11 @@ def _resolve(params, need=None, top=True):
 
 def _validate(jtype, params):
     _resolve(params, NEEDS.get(jtype))
+    if jtype in MONTAGE_JOBS:
+        try:
+            montage.validate_job(jtype, params)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
     if jtype in ("render", "preview", "batch"):
         for c in ([params] if jtype != "batch" else [{**(params.get("defaults") or {}), **c} for c in params.get("clips") or []]):
             if not c.get("source"): raise HTTPException(400, NO_VIDEO)

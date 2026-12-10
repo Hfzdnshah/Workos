@@ -27,7 +27,7 @@ const videoPattern = /\.(mp4|mov|mkv|webm|avi|m4v)$/i;
 const audioPattern = /\.(mp3|wav|m4a)$/i;
 const transcripts = new Map();
 const videoInfo = new Map();
-const actions = {probe:"Reading file",scenes:"Detecting scenes",transcribe:"Transcribing audio",highlights:"Finding highlights",preview:"Rendering preview",render:"Exporting MP4",batch:"Exporting clips"};
+const actions = {probe:"Reading file",scenes:"Detecting scenes",transcribe:"Transcribing audio",highlights:"Finding highlights",preview:"Rendering preview",render:"Exporting MP4",batch:"Exporting clips",gameplay_scan:"Scanning gameplay",montage_preview:"Rendering montage preview",montage_render:"Exporting montage"};
 let runningAction = false, currentJob = null, clipSource = "", editorOutput = null;
 
 function enFeedback(message="", error="") {
@@ -272,6 +272,7 @@ function ckPick() {
     const name = $("ckFile").value;
     if (clipSource !== name) {
         clipSource = name;
+        mtReset();
         EN.clips = [];
         $("ckClips").replaceChildren();
         $("ckInfo").textContent = "";
@@ -427,6 +428,133 @@ async function ckBatch() {
     await lbRefresh();
 }
 
+let montageMoments = [], montageDuration = 0, montageScanned = false;
+
+function mtEngine() {
+    if (semverOlder(EN.st?.version,"0.3.0")) {
+        throw new Error("Gameplay Montage needs Local AI Engine 0.3.0. Restart using Start-Engine.bat, then reconnect.");
+    }
+}
+
+function mtReset() {
+    montageMoments = [];
+    montageDuration = 0;
+    montageScanned = false;
+    const video = $("mtVideo");
+    video.pause();
+    if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
+    video.removeAttribute("src");
+    video.load();
+    video.hidden = true;
+    $("mtOutput").replaceChildren();
+    mtRows();
+}
+
+$("mtTarget")?.addEventListener("change",mtUpdate);
+
+function mtUpdate() {
+    $("mtFacecam").hidden = $("mtLayout").value !== "stacked";
+    const duration = montageMoments.reduce((sum,cut)=>sum+Math.max(0,cut.end-cut.start),0);
+    const limit = Number($("mtTarget").value);
+    let status = "Choose a video above to begin.";
+    if (clipSource) status = "Scan for high-motion moments or add your own timestamps.";
+    if (montageScanned) status = "No clear motion peaks. Add a moment manually or choose another recording.";
+    if (montageMoments.length) status = montageMoments.length+" moment(s) · "+duration.toFixed(1)+"s of "+limit+"s";
+    $("mtSummary").textContent = status;
+    for (const id of ["mtPreview","mtExport"]) $(id).disabled = !montageMoments.length;
+}
+
+function mtRows() {
+    const container = $("mtMoments");
+    container.replaceChildren();
+    montageMoments.forEach((cut,index)=>{
+        const row = document.createElement("div");
+        row.className = "en-row en-clip";
+        const title = document.createElement("b");
+        title.textContent = "Moment "+(index+1)+(cut.peak != null ? " · motion at "+cut.peak+"s" : "");
+        row.append(title);
+        for (const key of ["start","end"]) {
+            const label = document.createElement("label"), input = document.createElement("input");
+            label.textContent = key === "start" ? "Start (s) " : "End (s) ";
+            input.type = "number";
+            input.min = "0";
+            input.max = montageDuration;
+            input.step = "0.001";
+            input.value = cut[key];
+            input.onchange = ()=>{
+                if (Number.isFinite(input.valueAsNumber)) cut[key] = input.valueAsNumber;
+                else input.value = cut[key];
+                mtUpdate();
+            };
+            label.append(input);
+            row.append(label);
+        }
+        const move = actionButton("Move earlier",()=>{
+            [montageMoments[index-1],montageMoments[index]] = [cut,montageMoments[index-1]];
+            mtRows();
+            $("mtMoments").children[index-1].querySelector("input").focus();
+        });
+        move.disabled = index === 0;
+        row.append(move,actionButton("Remove",()=>{montageMoments.splice(index,1);mtRows();}));
+        container.append(row);
+    });
+    mtUpdate();
+}
+
+async function mtScan() {
+    mtEngine();
+    const source = ckName();
+    if (!videoPattern.test(source)) throw new Error("Choose a gameplay video to scan.");
+    const result = await enRun("gameplay_scan",{source,target:Number($("mtTarget").value)});
+    if ($("ckFile").value !== source) return;
+    montageMoments = result.moments;
+    montageDuration = result.duration;
+    montageScanned = true;
+    mtRows();
+    enFeedback(result.moments.length ? "Moments ready to review." : "Scan complete.");
+}
+
+async function mtAdd() {
+    mtEngine();
+    const source = ckName();
+    if (montageMoments.length >= 10) throw new Error("A montage can contain up to 10 moments.");
+    const info = await probeSource(source);
+    if (!info.has_video || info.duration < 0.5) throw new Error("Choose a gameplay video of at least 0.5 seconds.");
+    if ($("ckFile").value !== source) return;
+    montageDuration = info.duration;
+    const previous = montageMoments.at(-1);
+    const start = previous && previous.end <= info.duration - 0.5 ? previous.end : 0;
+    montageMoments.push({start,end:Math.min(info.duration,start+5)});
+    mtRows();
+    $("mtMoments").lastElementChild.querySelector("input").focus();
+}
+
+async function mtRender(kind) {
+    mtEngine();
+    const source = ckName();
+    const moments = montageMoments.map(({start,end})=>{
+        validateRange(start,end,montageDuration);
+        if (end-start < 0.5) throw new Error("Each moment needs at least 0.5 seconds.");
+        return {start,end};
+    });
+    const total = moments.reduce((sum,cut)=>sum+cut.end-cut.start,0);
+    if (total > Number($("mtTarget").value)+0.001) throw new Error("Shorten the moments or increase the length limit.");
+    const layout = $("mtLayout").value, focus = Number($("mtFocus").value);
+    const facecam = {x:$("mtX").valueAsNumber,y:$("mtY").valueAsNumber,
+        width:$("mtW").valueAsNumber,height:$("mtH").valueAsNumber};
+    const segments = $("mtCaptions").checked ? transcripts.get(source)?.segments || [] : [];
+    const result = await enRun(kind,{source,moments,layout,focus,facecam,segments});
+    if ($("ckFile").value === source) {
+        const url = await enBlob("outputs",basename(result.output));
+        if ($("ckFile").value !== source) { URL.revokeObjectURL(url); return; }
+        const video = $("mtVideo");
+        mediaURL(video,url);
+        showOutput($("mtOutput"),result);
+        video.scrollIntoView({block:"nearest"});
+    }
+    await lbRefresh();
+}
+
 function edName() {
     const name = $("edFile").value;
     if (!name) throw new Error("Choose a source video or add one first.");
@@ -557,6 +685,6 @@ async function pcCreate(){const w=$("pcWhen").value;try{await enApi("/api/publis
 async function pcDo(id,a){try{await enApi(`/api/publish/posts/${id}/${a}`,{method:"POST"});pcRefresh()}catch(e){alert(e.message)}}
 async function pcPublish(id){const t=prompt("This sends a REAL post through your Zernio account. Type PUBLISH to confirm.");if(t!=="PUBLISH")return;try{await enApi(`/api/publish/posts/${id}/publish`,{method:"POST",body:{confirm:"PUBLISH"}})}catch(e){alert(e.message)}pcRefresh()}
 async function pcLog(id){const l=await enApi(`/api/publish/posts/${id}/log`);alert(l.map(x=>new Date(x.ts*1e3).toLocaleString()+"  "+x.msg).join("\n"))}
-document.addEventListener("DOMContentLoaded",()=>{if(!$("enUrl"))return;$("enUrl").value=EN.url;$("enToken").value=EN.token;$("enRemember").checked=!!localStorage.getItem("en-token");cfVoiceInit();ckPopulate();edCaptions();enWorkflow(activeTab);if(EN.token)enConnect()});
+document.addEventListener("DOMContentLoaded",()=>{if(!$("enUrl"))return;$("enUrl").value=EN.url;$("enToken").value=EN.token;$("enRemember").checked=!!localStorage.getItem("en-token");cfVoiceInit();ckPopulate();edCaptions();mtUpdate();enWorkflow(activeTab);if(EN.token)enConnect()});
 (function(){const _sw=window.switchTab;window.switchTab=function(t,f){_sw(t,f);enWorkflow(t);if(!EN.ok)return;if(t==="calendar")pcRefresh().catch(e=>console.warn(e));if(t==="library"||t==="clipper"||t==="editor")lbRefresh().catch(e=>enFeedback("",e.message));if(t==="engine")enConnectRefresh()}})();
 async function enConnectRefresh(){try{EN.st=await enApi("/api/status");enRenderStatus();enJobs(true)}catch(e){}}

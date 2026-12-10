@@ -35,6 +35,10 @@ body:is([data-tab="library"],[data-tab="editor"],[data-tab="clipper"],[data-tab=
 .editor-controls details { border-top:1px solid var(--line); padding:10px 0; }
 .editor-controls summary { cursor:pointer; }
 .editor-trim { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.montage-panel { display:grid; gap:12px; }
+.montage-panel h3, .montage-panel p { margin:0; }
+.montage-panel video { width:100%; max-width:320px; }
+.montage-panel input[type="number"] { width:84px; }
 .editor-source { margin:0 0 16px; align-items:end; }
 .editor-source label { display:grid; gap:5px; min-width:0; }
 .editor-file { max-width:100%; min-width:0; }
@@ -75,11 +79,12 @@ body:is([data-tab="library"],[data-tab="editor"],[data-tab="clipper"],[data-tab=
 </div>
 <div id="panel-clipper" class="phase-panel en-panel" role="tabpanel" aria-labelledby="nav-clipper" hidden>
 <section class="panel section">
-  <div class="panelhead"><div><h2>Smart Clipper</h2><p class="foot">Create a transcript and find clips to take into the editor.</p></div></div>
+  <div class="panelhead"><div><h2>Smart Clipper</h2><p class="foot">Make a gameplay montage or find clips from a transcript.</p></div></div>
   <div class="en-row">
     <label>Source <select class="editor-file" id="ckFile" onchange="ckPick()"></select></label>
     <label>Add media <input type="file" accept="video/*,audio/*,.mkv,.avi" onchange="videoUpload(this,'clipper')"></label>
   </div>
+  <details><summary>Transcript and individual clip tools</summary>
   <div class="en-row">
     <button class="primary" onclick="enNeed(ckTranscribe)">Transcribe (Whisper)</button>
     <label>Import subtitles <input type="file" id="ckSub" accept=".srt,.vtt" onchange="ckImportSub(this)"></label>
@@ -88,6 +93,37 @@ body:is([data-tab="library"],[data-tab="editor"],[data-tab="clipper"],[data-tab=
     <button onclick="enNeed(()=>edOpen(ckName()))">Open in editor</button>
   </div>
   <p id="ckInfo" class="foot"></p>
+  </details>
+</section>
+<section class="panel section montage-panel" aria-labelledby="mtTitle">
+  <div><h3 id="mtTitle">Gameplay Montage</h3><p class="foot">Scan a match, review the suggested moments, then export one vertical video.</p></div>
+  <div class="en-row">
+    <label>Length limit <select id="mtTarget" aria-label="Length limit"><option value="15">15s</option><option value="30">30s</option><option value="45" selected>45s</option><option value="60">60s</option></select></label>
+    <button class="primary" onclick="enNeed(mtScan)">Find gameplay moments</button>
+    <button onclick="enNeed(mtAdd)">Add moment</button>
+  </div>
+  <p id="mtSummary" class="foot">Choose a video above to begin.</p>
+  <div id="mtMoments"></div>
+  <div class="en-row">
+    <label>Layout <select id="mtLayout" aria-label="Layout" onchange="mtUpdate()"><option value="fit">Fit full gameplay</option><option value="stacked">Facecam above gameplay</option></select></label>
+    <label><input type="checkbox" id="mtCaptions" checked> Use this video's transcript</label>
+  </div>
+  <div id="mtFacecam" hidden>
+    <p class="foot">Enter the bounds of the facecam already in your recording. Use percentages of the source frame, measured from its top-left corner.</p>
+    <div class="en-row">
+      <label>Left % <input type="number" id="mtX" value="0" min="0" max="90"></label>
+      <label>Top % <input type="number" id="mtY" value="0" min="0" max="90"></label>
+      <label>Width % <input type="number" id="mtW" value="25" min="5" max="100"></label>
+      <label>Height % <input type="number" id="mtH" value="30" min="5" max="100"></label>
+      <label>Gameplay crop <select id="mtFocus" aria-label="Gameplay crop"><option value="50">Centre</option><option value="0">Left</option><option value="100">Right</option></select></label>
+    </div>
+  </div>
+  <div class="en-row">
+    <button id="mtPreview" onclick="enNeed(()=>mtRender('montage_preview'))" disabled>Preview montage</button>
+    <button id="mtExport" class="primary" onclick="enNeed(()=>mtRender('montage_render'))" disabled>Export vertical MP4</button>
+  </div>
+  <video id="mtVideo" controls playsinline hidden aria-label="Montage preview"></video>
+  <div id="mtOutput" class="en-output"></div>
 </section>
 <section class="panel section"><h3>Transcript (editable)</h3><p class="foot" id="ckTrNote">No transcript yet.</p><div id="ckSegs"></div><div class="en-row"><button onclick="ckExportSubs('srt')">Download SRT</button><button onclick="ckExportSubs('vtt')">Download VTT</button></div></section>
 <section class="panel section"><div class="panelhead"><h3>Highlights</h3><div class="en-row"><label>Clips <input id="ckCount" type="number" value="5" min="1" max="20" style="width:60px"></label><label>Min s <input id="ckMin" type="number" min="1" value="20" style="width:60px"></label><label>Max s <input id="ckMax" type="number" min="1" value="60" style="width:60px"></label><button class="primary" onclick="enNeed(ckHighlights)">Find highlights</button><button onclick="enNeed(ckBatch)">Render all selected</button></div></div><div class="foot">Scores are <b>estimated editorial scores</b> from transparent heuristics — not a prediction of views or virality.</div><div id="ckClips"></div></section>

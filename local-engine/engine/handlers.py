@@ -1,6 +1,6 @@
 import tempfile, wave
 from pathlib import Path
-from . import config, jobs, media, textproc as tp, llm, hardware
+from . import config, jobs, media, textproc as tp, llm, hardware, montage
 
 
 def _safe_media(p):
@@ -122,3 +122,18 @@ def h_batch(ctx, p):
     if not any(r["ok"] for r in res):
         raise RuntimeError("All clips failed. " + res[0]["error"])
     return {"results": res}
+
+
+@jobs.handler("gameplay_scan")
+def h_gameplay_scan(ctx, p):
+    return montage.scan(ctx, p["source"], p.get("target", 45))
+
+
+@jobs.handler("montage_preview")
+def h_montage_preview(ctx, p):
+    return montage.render(ctx, p["source"], p, preview=True)
+
+
+@jobs.handler("montage_render")
+def h_montage_render(ctx, p):
+    return montage.render(ctx, p["source"], p)
