@@ -157,12 +157,25 @@ def gen(r: dict):
     except Exception as e: raise HTTPException(503, f"local LLM unavailable: {e}")
 
 
-import os
-_ui = Path(__file__).resolve().parent.parent / "static" / "index.html"
+_root = Path(__file__).resolve().parent.parent
+_worker = _root.parent / "app" / "worker"
 
 
 @app.get("/")
-def ui(): return FileResponse(_ui) if _ui.exists() else Response("engine running", media_type="text/plain")
+def ui():
+    return Response("AI Command Office Local Engine is running.\nOpen http://127.0.0.1:%d/office for the Office (new tabs), or use your hosted Office and paste the token." % config.PORT, media_type="text/plain")
+
+
+@app.get("/office")
+def office():
+    """Office UI served from this engine (same origin: no browser localhost-permission issues). Cloud-only features need the hosted site."""
+    try:
+        h = (_worker / "office.html").read_text(encoding="utf-8")
+        h = h.replace("<!--ENGINE_UI_PANELS-->", (_worker / "engine-ui.html").read_text(encoding="utf-8"))
+        h = h.replace("/*ENGINE_UI_SCRIPT*/", (_worker / "engine-ui.js").read_text(encoding="utf-8").replace("</script", "<\\/script"))
+    except OSError:
+        raise HTTPException(404, "app/worker not found next to local-engine; download the whole repository ZIP")
+    return Response(h, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 # ---- Phase 9: publishing (approval-gated) ----

@@ -5,7 +5,7 @@ Free, local-first. Runs on your PC; binds to `127.0.0.1` only; every `/api/*` ca
 ## Install (Windows 10/11)
 1. Install Python 3.10+ and FFmpeg: `winget install -e --id Python.Python.3.12` and `winget install -e --id Gyan.FFmpeg`.
 2. Double-click **Start-Engine.bat** (first run installs dependencies). Copy the token it prints.
-3. Office → **Local AI Engine** → paste token → **Connect**. The page tells you exactly why if the browser cannot reach `127.0.0.1`.
+3. Open **http://127.0.0.1:8765/office** (served by the engine; no browser permission issues) or your hosted Office → **Local AI Engine** → paste token → **Connect**. The page tells you exactly why if the browser cannot reach `127.0.0.1`.
 4. Optional: Ollama (`ollama pull llama3.2:3b`) for highlight annotations and Content Factory; HyperFrames/Remotion via `Install-Video-Stack.ps1`.
 5. Optional publishing: set `ZERNIO_API_KEY` in the environment before starting the engine.
 
