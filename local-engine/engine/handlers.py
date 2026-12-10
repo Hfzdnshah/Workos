@@ -1,4 +1,4 @@
-import json, shutil
+import tempfile, wave
 from pathlib import Path
 from . import config, jobs, media, textproc as tp, llm, hardware
 
@@ -23,21 +23,41 @@ def h_scenes(ctx, p):
 def h_transcribe(ctx, p):
     if not hardware._mod("faster_whisper"): raise RuntimeError("faster-whisper is not installed")
     from faster_whisper import WhisperModel
-    path = _safe_media(p["path"]); info = media.probe(path); rec = hardware.recommend()
+    import numpy as np
+    path = _safe_media(p["path"])
+    info = media.probe(path)
+    if not info["has_audio"]:
+        raise ValueError("This file has no audio track to transcribe. You can import SRT or VTT for it.")
+    rec = hardware.recommend()
     model = p.get("model") or rec["whisper_model"]
-    ctx.log(f"loading Whisper '{model}' on {rec['whisper_device']} ({rec['whisper_compute']}); cached={hardware.whisper_cached(model)}")
-    try: wm = WhisperModel(model, device=p.get("device", rec["whisper_device"]), compute_type=rec["whisper_compute"])
-    except Exception as e:
-        raise RuntimeError(f"could not load Whisper model '{model}' ({'cached' if hardware.whisper_cached(model) else 'not downloaded yet; needs internet access to huggingface.co once'}): {e}")
+    device = p.get("device", rec["whisper_device"])
+    compute = "int8" if device == "cpu" else rec["whisper_compute"]
+    ctx.log("extracting audio for Whisper")
+    # Supplying PCM bypasses Faster Whisper's PyAV file decoder.
+    with tempfile.TemporaryDirectory(dir=config.TMP) as tmp:
+        audio_path = Path(tmp) / "audio.wav"
+        ctx.ffmpeg(["-i", path, "-map", "0:a:0", "-vn", "-ac", 1, "-ar", 16000,
+                    "-c:a", "pcm_s16le", audio_path], duration=info["duration"], span=15)
+        with wave.open(str(audio_path), "rb") as audio:
+            samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2").astype(np.float32)
+    if not samples.size:
+        raise ValueError("The audio track contains no samples.")
+    samples /= 32768.0
     ctx.check()
-    it, ti = wm.transcribe(str(path), language=p.get("language"), word_timestamps=True, vad_filter=True)
+    ctx.log(f"loading Whisper '{model}' on {device} ({compute}); cached={hardware.whisper_cached(model)}")
+    try:
+        wm = WhisperModel(model, device=device, compute_type=compute)
+    except Exception as exc:
+        raise RuntimeError(f"Could not load Whisper model '{model}' on {device}: {exc}") from exc
+    ctx.check()
+    it, ti = wm.transcribe(samples, language=p.get("language"), word_timestamps=True, vad_filter=True)
     ctx.log(f"language={ti.language} p={ti.language_probability:.2f}")
     segs = []
     for s in it:
         ctx.check()
         segs.append({"start": s.start, "end": s.end, "text": s.text.strip(), "word_timing": "aligned",
                      "words": [{"word": w.word.strip(), "start": w.start, "end": w.end} for w in (s.words or [])]})
-        ctx.progress(100 * s.end / max(info["duration"], 0.1))
+        ctx.progress(15 + 85 * s.end / max(info["duration"], 0.1))
     return {"language": ti.language, "model": model, "segments": segs}
 
 
@@ -53,15 +73,27 @@ def h_highlights(ctx, p):
     return {"method": method, "clips": cands}
 
 
-def _clip(ctx, p, preview=False):
-    name = f"{Path(p['source']).stem}_{int(float(p['start']))}-{int(float(p['end']))}_{p.get('format', 'portrait')}{'_preview' if preview else ''}"
-    out = config.OUT / f"{name}.mp4"
-    r = media.render_clip(ctx, p, p.get("segments") or [], out, preview)
-    if not preview:
-        (config.OUT / f"{name}.srt").write_text(tp.to_srt(r["cues"]), encoding="utf-8")
-        (config.OUT / f"{name}.vtt").write_text(tp.to_vtt(r["cues"]), encoding="utf-8")
-        r["srt"], r["vtt"] = str(config.OUT / f"{name}.srt"), str(config.OUT / f"{name}.vtt")
-    r.pop("cues"); r["probe"] = media.probe(out); return r
+def _clip(ctx, p, preview=False, clip_index=None):
+    stem = Path(p["source"]).stem[:80]
+    suffix = "-preview" if preview else ""
+    index = f"-{clip_index}" if clip_index is not None else ""
+    name = f"{stem}-{p.get('format', 'portrait')}-{ctx.id}{index}{suffix}"
+    with tempfile.TemporaryDirectory(dir=config.OUT) as tmp:
+        staging = Path(tmp)
+        video = staging / f"{name}.mp4"
+        result = media.render_clip(ctx, p, p.get("segments") or [], video, preview)
+        result["probe"] = media.probe(video)
+        cues = result.pop("cues")
+        if not preview and cues:
+            for ext, content in (("srt", tp.to_srt(cues)), ("vtt", tp.to_vtt(cues))):
+                sidecar = staging / f"{name}.{ext}"
+                sidecar.write_text(content, encoding="utf-8")
+                result[ext] = str(config.OUT / sidecar.name)
+        ctx.check()
+        for artifact in staging.iterdir():
+            artifact.replace(config.OUT / artifact.name)
+    result["output"] = str(config.OUT / video.name)
+    return result
 
 
 @jobs.handler("render")
@@ -77,10 +109,16 @@ def h_batch(ctx, p):
     res, n = [], len(p["clips"])
     for i, c in enumerate(p["clips"]):
         ctx.check(); ctx.log(f"clip {i + 1}/{n}")
-        sub = jobs.Ctx.__new__(jobs.Ctx); sub.__dict__.update(ctx.__dict__)
-        sub.progress = lambda pct, i=i: ctx.progress((i + pct / 100) * 100 / n)
-        try: res.append({"ok": True, **_clip(sub, {**p.get("defaults", {}), **c})})
-        except jobs.Cancelled: raise
-        except Exception as e: ctx.log(f"clip {i + 1} failed: {e}"); res.append({"ok": False, "error": str(e)})
-    if not any(r["ok"] for r in res): raise RuntimeError("all clips failed")
+        ctx.progress_range = (i * 100 / n, 1 / n)
+        try:
+            res.append({"ok": True, **_clip(ctx, {**p.get("defaults", {}), **c}, clip_index=i + 1)})
+        except jobs.Cancelled:
+            raise
+        except Exception as exc:
+            ctx.log(f"clip {i + 1} failed: {exc}")
+            res.append({"ok": False, "error": str(exc)})
+        finally:
+            ctx.progress_range = (0, 1)
+    if not any(r["ok"] for r in res):
+        raise RuntimeError("All clips failed. " + res[0]["error"])
     return {"results": res}

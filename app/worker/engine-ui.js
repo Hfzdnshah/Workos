@@ -1,11 +1,19 @@
 /* Local AI Engine workspaces (Phase 7-9). Every action calls the user's local engine; no simulated results. */
-const EN={url:localStorage.getItem("en-url")||(location.hostname==="127.0.0.1"?location.origin:"http://127.0.0.1:8765"),token:sessionStorage.getItem("en-token")||localStorage.getItem("en-token")||"",ok:false,st:null,segs:[],clips:[],sel:"",poll:null,logJob:null};
+const EN={url:localStorage.getItem("en-url")||(["127.0.0.1","localhost"].includes(location.hostname)?location.origin:"http://127.0.0.1:8765"),token:sessionStorage.getItem("en-token")||localStorage.getItem("en-token")||"",ok:false,st:null,clips:[],poll:null,logJob:null};
 const enH=s=>esc(s);
 async function enApi(path,o={}){if(!EN.token)throw new Error("Not connected: paste the engine token first");let h={Authorization:"Bearer "+EN.token,...(o.headers||{})},body=o.body;if(body&&!(body instanceof FormData)&&typeof body!=="string"){body=JSON.stringify(body);h["Content-Type"]="application/json"}let r;try{r=await fetch(EN.url+path,{method:o.method||"GET",headers:h,body})}catch(e){EN.ok=false;enRenderState();throw new Error("Cannot reach the engine at "+EN.url+" ("+e.message+"). Is Start-Engine.bat running? Browsers can block https pages from reaching local devices — allow it in the site permissions prompt, or use Chrome/Edge.")}if(!r.ok){let t=await r.text();try{t=JSON.parse(t).detail||t}catch{}throw new Error(r.status+": "+t)}return o.raw?r:r.json()}
-function enNeed(fn){if(!EN.ok){alert("Connect the Local AI Engine first (Local AI Engine tab).");switchTab("engine");return}Promise.resolve().then(fn).catch(e=>alert(e.message))}
-function enRenderState(){let e=$("enState");if(!e)return;e.className="en-pill "+(EN.ok?"connected":"disconnected");e.textContent=EN.ok?"connected":"disconnected"}
+function semverOlder(current, required) {
+    const actual=String(current || "0").split(".").map(Number);
+    const target=required.split(".").map(Number);
+    const first=target.findIndex((part,i)=>part!==(actual[i]||0));
+    return first!==-1 && (actual[first]||0)<target[first];
+}
+function enRenderState(){let e=$("enState");if(!e)return;e.className="en-pill "+(EN.ok?"connected":"disconnected");e.textContent=EN.ok?"connected":"disconnected";
+ const button=$("enQuickConnect");
+ button.textContent=EN.ok?"Engine "+EN.st.version+" connected":"Connect local engine";
+ if(EN.ok&&semverOlder(EN.st.version,"0.2.0")) enFeedback("", "Your PC has an older engine ("+EN.st.version+"). Close it, re-open Start-Engine.bat, then reconnect for the video fixes.");}
 async function enConnect(){EN.url=$("enUrl").value.trim().replace(/\/$/,"");EN.token=$("enToken").value.trim();const msg=$("enMsg");msg.textContent="Testing browser → local engine connection…";try{let r=await fetch(EN.url+"/health");let j=await r.json();if(!j.ok)throw new Error("unexpected /health reply");}catch(e){EN.ok=false;enRenderState();msg.innerHTML='<span class="en-bad">Engine not reachable from this page: '+enH(e.message)+'.</span> Check that Start-Engine.bat is running and the URL is right. If it is running, your browser is blocking https→localhost; allow local network access for this site, or open the engine console at '+enH(EN.url)+'.';return}
- try{EN.st=await enApi("/api/status");EN.ok=true;localStorage.setItem("en-url",EN.url);sessionStorage.setItem("en-token",EN.token);if($("enRemember").checked)localStorage.setItem("en-token",EN.token);else localStorage.removeItem("en-token");msg.innerHTML='<span class="en-ok">Connected and authenticated.</span> Engine v'+enH(EN.st.version);enRenderState();enRenderStatus();enJobs();enStartPoll();lbRefresh().catch(()=>{});ckPopulate()}catch(e){EN.ok=false;enRenderState();msg.innerHTML='<span class="en-bad">'+enH(e.message)+'</span>'}}
+ try{EN.st=await enApi("/api/status");EN.ok=true;enFeedback();localStorage.setItem("en-url",EN.url);sessionStorage.setItem("en-token",EN.token);if($("enRemember").checked)localStorage.setItem("en-token",EN.token);else localStorage.removeItem("en-token");msg.innerHTML='<span class="en-ok">Connected and authenticated.</span> Engine v'+enH(EN.st.version);enRenderState();enRenderStatus();enJobs();enStartPoll();await lbRefresh();edCaptions()}catch(e){EN.ok=false;enRenderState();msg.innerHTML='<span class="en-bad">'+enH(e.message)+'</span>'}}
 function enDisconnect(){EN.ok=false;EN.token="";sessionStorage.removeItem("en-token");localStorage.removeItem("en-token");clearInterval(EN.poll);EN.poll=null;enRenderState();$("enMsg").textContent="Disconnected. Token forgotten on this device."}
 function enRenderStatus(){const s=EN.st;if(!s)return;const h=s.hardware,r=s.recommended;$("enHw").innerHTML=`<b>${enH(h.os)}</b><br>CPU threads ${h.cpu_threads} · RAM ${h.ram_gb} GB · GPU: ${h.gpus.length?h.gpus.map(g=>enH(g.name)+" "+g.vram_gb+" GB").join(", "):"none detected → CPU fallback"} · mode <b>${h.mode.toUpperCase()}</b><br>Recommended for this machine (${enH(r.basis)}): Whisper <b>${enH(r.whisper_model)}</b> on ${r.whisper_device}/${r.whisper_compute} · Ollama <b>${enH(r.ollama_model)}</b>`;
  $("enSvc").innerHTML=Object.entries(s.services).map(([k,v])=>`<div class="en-job"><div><b>${enH(k)}</b> <span class="en-pill ${v.state}">${v.state}</span></div><small>${enH(v.detail||"")}${v.models&&v.models.length?"<br>models: "+v.models.map(enH).join(", "):""}</small></div>`).join("");
@@ -14,34 +22,525 @@ function enStartPoll(){clearInterval(EN.poll);EN.poll=setInterval(()=>{if(EN.ok&
 async function enJobs(quiet){if(!EN.ok)return;try{const js=await enApi("/api/jobs");$("enJobs").innerHTML=js.length?js.slice(0,25).map(j=>`<div class="en-job"><div><b>${enH(j.type)}</b> <small>${j.id}</small> · <span class="en-pill ${j.status==="completed"?"connected":j.status==="failed"||j.status==="cancelled"?"unavailable":"disconnected"}">${j.status}</span> ${j.progress}%${j.attempts>1?" · attempt "+j.attempts:""}</div><div class="en-bar"><i style="width:${j.progress}%"></i></div>${j.error?`<small class="en-bad">${enH(j.error).slice(0,300)}</small>`:""}<div class="en-row">${j.status==="running"?`<button onclick="enAct('${j.id}','pause')">Pause</button>`:""}${j.status==="paused"?`<button onclick="enAct('${j.id}','resume')">Resume</button>`:""}${["running","paused","queued"].includes(j.status)?`<button onclick="enAct('${j.id}','cancel')">Cancel</button>`:""}${["failed","cancelled"].includes(j.status)?`<button onclick="enAct('${j.id}','retry')">Retry</button>`:""}<button onclick="enLog('${j.id}')">Logs</button></div></div>`).join(""):"No jobs.";if(EN.logJob)enLog(EN.logJob,true)}catch(e){if(!quiet)console.warn(e)}}
 async function enAct(id,a){try{await enApi(`/api/jobs/${id}/${a}`,{method:"POST"});enJobs()}catch(e){alert(e.message)}}
 async function enLog(id,keep){EN.logJob=id;$("enLogBox").hidden=false;$("enLogTitle").textContent="Logs · job "+id;const l=await enApi(`/api/jobs/${id}/logs`);$("enLog").textContent=l.map(x=>new Date(x.ts*1e3).toLocaleTimeString()+"  "+x.msg).join("\n")}
-async function enRun(type,params){const {id}=await enApi("/api/jobs",{method:"POST",body:{type,params}});enJobs();for(;;){await new Promise(r=>setTimeout(r,800));const j=await enApi("/api/jobs/"+id);if(["completed","failed","cancelled"].includes(j.status)){if(j.status!=="completed")throw new Error(type+" "+j.status+(j.error?": "+j.error:""));return j.result}}}
-async function enBlob(kind,name){const r=await enApi(`/api/files/${kind}/${encodeURIComponent(name)}`,{raw:true});return URL.createObjectURL(await r.blob())}
-async function enDownload(kind,name){const u=await enBlob(kind,name);const a=document.createElement("a");a.href=u;a.download=name;a.click()}
-/* ---- Library ---- */
-async function lbRefresh(){const f=await enApi("/api/files");EN.files=f;ckPopulate();$("lbPath").textContent="Workspace: "+f.workspace;const row=(x,k)=>`<div class="en-file"><b>${enH(x.name)}</b><small>${(x.size/1048576).toFixed(1)} MB</small><div class="en-row">${/\.(mp4|mov|mkv|webm|m4v)$/i.test(x.name)?`<button onclick="lbPlay('${k}','${enH(x.name)}')">Play</button>`:""}<button onclick="enDownload('${k}','${enH(x.name)}')">Download</button><button onclick="lbDel('${k}','${enH(x.name)}')">Delete</button></div></div>`;$("lbMedia").innerHTML=f.media.map(x=>row(x,"media")).join("")||"No media yet.";$("lbOut").innerHTML=f.outputs.map(x=>row(x,"outputs")).join("")||"No outputs yet.";ckPopulate()}
-async function lbPlay(k,n){const v=$("lbVideo");v.src=await enBlob(k,n);v.play().catch(()=>{})}
-async function lbDel(k,n){if(!confirm("Delete "+n+" from the engine workspace?"))return;await enApi(`/api/files/${k}/${encodeURIComponent(n)}`,{method:"DELETE"});lbRefresh()}
-async function lbUpload(f){if(!f)return;const fd=new FormData();fd.append("file",f);await enApi("/api/files/upload",{method:"POST",body:fd});$("lbUp").value="";lbRefresh()}
-async function lbImport(){const p=$("lbPathIn").value.trim();if(!p)return;await enApi("/api/files/import",{method:"POST",body:{path:p}});$("lbPathIn").value="";lbRefresh()}
-/* ---- Smart Clipper ---- */
-function ckPopulate(){const m=(EN.files?.media||[]).filter(x=>/\.(mp4|mov|mkv|webm|avi|m4v|mp3|wav|m4a)$/i.test(x.name));const o=m.map(x=>`<option>${enH(x.name)}</option>`).join("")||"<option value=''>(import a video in Media Library)</option>";for(const id of ["ckFile","edFile"]){const el=$(id),v=el.value;el.innerHTML=o;if(v)el.value=v}}
-const ckName=()=>{const v=$("ckFile").value;if(!v)throw new Error("No video selected. Go to Media Library, upload or import a video, then pick it here.");return v};function ckPick(){EN.sel=ckName()}
-async function ckProbe(){const r=await enRun("probe",{path:ckName()});$("ckInfo").textContent=`${r.width}×${r.height} · ${r.duration.toFixed(1)} s · ${r.fps} fps · ${r.vcodec}/${r.acodec||"no audio"} · ${(r.size_bytes/1048576).toFixed(1)} MB`;$("edEnd").value=Math.min(r.duration,60).toFixed(1)}
-async function ckScenes(){const r=await enRun("scenes",{path:ckName()});$("ckInfo").textContent=r.scenes.length+" scene(s): "+r.scenes.slice(0,12).map(s=>s.start+"s").join(", ")}
-async function ckTranscribe(){const r=await enRun("transcribe",{path:ckName()});EN.segs=r.segments;ckRenderSegs(`Transcribed locally with Whisper '${r.model}' (language ${r.language}); word times aligned.`)}
-async function ckImportSub(f){if(!f)return;enNeed(async()=>{const r=await enApi("/api/transcript/parse",{method:"POST",body:{text:await f.text()}});EN.segs=r.segments;ckRenderSegs("Imported "+f.name+". "+r.note)})}
-function ckRenderSegs(note){$("ckTrNote").textContent=note;$("ckSegs").innerHTML=EN.segs.map((s,i)=>`<div class="en-seg"><input value="${s.start.toFixed(2)}" onchange="ckEditSeg(${i},'start',this.value)"><input value="${s.end.toFixed(2)}" onchange="ckEditSeg(${i},'end',this.value)"><input value="${enH(s.text)}" onchange="ckEditSeg(${i},'text',this.value)"></div>`).join("")}
-function ckEditSeg(i,k,v){const s=EN.segs[i];if(k==="text"){s.text=v;const w=v.split(/\s+/).filter(Boolean),d=(s.end-s.start)/Math.max(1,w.length);s.words=w.map((x,j)=>({word:x,start:s.start+j*d,end:s.start+(j+1)*d}));s.word_timing="estimated"}else{s[k]=parseFloat(v);const w=s.words||[],d=(s.end-s.start)/Math.max(1,w.length);w.forEach((x,j)=>{x.start=s.start+j*d;x.end=s.start+(j+1)*d});s.word_timing="estimated"}$("ckTrNote").textContent="Edited — word timings re-estimated for edited lines."}
-async function ckExportSubs(fmt){if(!EN.segs.length)return alert("No transcript yet.");enNeed(async()=>{const r=await enApi("/api/transcript/export",{method:"POST",body:{segments:EN.segs}});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([r[fmt]],{type:"text/plain"}));a.download=(ckName()||"transcript").replace(/\.\w+$/,"")+"."+fmt;a.click()})}
-async function ckHighlights(){if(!EN.segs.length)throw new Error("Transcribe or import SRT/VTT first");const r=await enRun("highlights",{segments:EN.segs,count:+$("ckCount").value,min_duration:+$("ckMin").value,max_duration:+$("ckMax").value});EN.clips=r.clips.map(c=>({...c,use:true,format:"portrait"}));ckRenderClips(r.method)}
-function ckRenderClips(m){$("ckClips").innerHTML=(m?`<p class="foot">Ranking method: ${enH(m)}</p>`:"")+EN.clips.map((c,i)=>`<div class="en-clip"><div class="en-row"><label><input type="checkbox" ${c.use?"checked":""} onchange="EN.clips[${i}].use=this.checked"> #${i+1}</label><b>Estimated editorial score ${c.score}/100</b>${c.title?" · "+enH(c.title):""}<label>start <input type="number" step="0.1" value="${c.start.toFixed(1)}" style="width:80px" onchange="EN.clips[${i}].start=+this.value"></label><label>end <input type="number" step="0.1" value="${c.end.toFixed(1)}" style="width:80px" onchange="EN.clips[${i}].end=+this.value"></label><select onchange="EN.clips[${i}].format=this.value"><option value="portrait">9:16</option><option value="landscape">16:9</option><option value="square">1:1</option></select><button onclick="enNeed(()=>ckOne(${i},'preview'))">Preview</button><button onclick="enNeed(()=>ckOne(${i},'render'))">Render</button></div><small>${enH(c.text.slice(0,220))}${c.text.length>220?"…":""}</small><small>Why: ${c.reasons.map(enH).join("; ")}${c.llm_reason?" · LLM: "+enH(c.llm_reason):""}</small><details><summary>Score breakdown</summary><small>${Object.entries(c.components).map(([k,v])=>`${k}: ${v.points}/100 (weight ${v.weight})`).join(" · ")}<br>${enH(c.label)}</small></details></div>`).join("")}
-const ckParams=c=>({source:ckName(),start:c.start,end:c.end,segments:EN.segs,format:c.format||"portrait",remove_silence:true,keywords:[]});
-async function ckOne(i,kind){const r=await enRun(kind,ckParams(EN.clips[i]));ckShow(r)}
-async function ckShow(r){const n=r.output.split(/[\\/]/).pop();$("ckVideo").src=await enBlob("outputs",n);$("ckOut").innerHTML=`${enH(n)} · ${r.size.join("×")} · ${r.duration}s · notes: ${enH(JSON.stringify(r.notes))}${r.srt?` · <a href="#" onclick="enDownload('outputs','${enH(r.srt.split(/[\\/]/).pop())}');return false">SRT</a> · <a href="#" onclick="enDownload('outputs','${enH(r.vtt.split(/[\\/]/).pop())}');return false">VTT</a> · <a href="#" onclick="enDownload('outputs','${enH(n)}');return false">MP4</a>`:" (preview)"}`;lbRefresh().catch(()=>{})}
-async function ckBatch(){const cl=EN.clips.filter(c=>c.use);if(!cl.length)throw new Error("Select at least one clip");const r=await enRun("batch",{clips:cl.map(c=>ckParams(c))});const ok=r.results.filter(x=>x.ok);$("ckOut").textContent=`${ok.length}/${r.results.length} clips rendered. See Media Library → Outputs.`;if(ok[0])ckShow(ok[0]);lbRefresh()}
-/* ---- Video Editor ---- */
-function edAddBroll(){const m=(EN.files?.media||[]).filter(x=>/\.(png|jpe?g|mp4|mov|webm)$/i.test(x.name));const d=document.createElement("div");d.className="en-row edb";d.innerHTML=`<select>${m.map(x=>`<option>${enH(x.name)}</option>`).join("")}</select><label>from s <input type="number" step="0.1" value="2" style="width:70px"></label><label>to s <input type="number" step="0.1" value="5" style="width:70px"></label><button onclick="this.parentNode.remove()">Remove</button>`;$("edBroll").appendChild(d)}
-async function edRun(kind){const broll=[...document.querySelectorAll(".edb")].map(d=>{const [s,a,b]=d.querySelectorAll("select,input");return{path:s.value,start:+a.value,end:+b.value}});const p={source:$("edFile").value,start:+$("edStart").value,end:+$("edEnd").value,segments:EN.segs,format:$("edFmt").value,captions:$("edCap").checked,remove_silence:$("edSil").checked,audio_enhance:$("edAud").checked,reframe:$("edRef").value,keywords:$("edKw").value.split(",").map(x=>x.trim()).filter(Boolean),broll};if(!p.source)throw new Error("Import a video first");const r=await enRun(kind,p);const n=r.output.split(/[\\/]/).pop();$("edVideo").src=await enBlob("outputs",n);$("edOut").textContent=n+" · "+r.size.join("×")+" · "+r.duration+"s · "+JSON.stringify(r.notes);lbRefresh().catch(()=>{})}
+const videoWorkspaces = ["library", "clipper", "editor", "engine"];
+const videoPattern = /\.(mp4|mov|mkv|webm|avi|m4v)$/i;
+const audioPattern = /\.(mp3|wav|m4a)$/i;
+const transcripts = new Map();
+const videoInfo = new Map();
+const actions = {probe:"Reading file",scenes:"Detecting scenes",transcribe:"Transcribing audio",highlights:"Finding highlights",preview:"Rendering preview",render:"Exporting MP4",batch:"Exporting clips"};
+let runningAction = false, currentJob = null, clipSource = "", editorOutput = null;
+
+function enFeedback(message="", error="") {
+    $("enInlineStatus").textContent = message;
+    $("enInlineStatus").hidden = !message;
+    $("enInlineError").textContent = error;
+    $("enInlineError").hidden = !error;
+}
+
+function enWorkflow(tab) {
+    const toolbar = $("videoWorkflow");
+    if (!toolbar) return;
+    toolbar.hidden = !videoWorkspaces.includes(tab);
+    for (const button of toolbar.querySelectorAll("[data-workspace]")) {
+        if (button.dataset.workspace === tab) button.setAttribute("aria-current", "step");
+        else button.removeAttribute("aria-current");
+    }
+}
+
+function enNeed(fn) {
+    if (!EN.ok) {
+        if (!videoWorkspaces.includes(activeTab)) switchTab("engine");
+        enFeedback("", "Connect the Local AI Engine to continue. Start Start-Engine.bat, then enter the engine token.");
+        return;
+    }
+    if (runningAction) return;
+    runningAction = true;
+    enFeedback("Working…");
+    return Promise.resolve().then(fn).then(() => {
+        if ($("enInlineStatus").textContent === "Working…") enFeedback();
+    }).catch(error => {
+        const msg = /metadata_errors/.test(error.message)
+            ? "Your PC is running an older engine. Close it, reopen Start-Engine.bat to install the update, then reconnect and retry."
+            : error.message;
+        if (!videoWorkspaces.includes(activeTab)) alert(msg);
+        enFeedback("", msg);
+        if (videoWorkspaces.includes(activeTab)) $("enInlineError").scrollIntoView({block:"nearest"});
+    }).finally(() => {
+        runningAction = false;
+        currentJob = null;
+        $("enInlineProgress").hidden = true;
+        $("enInlineCancel").hidden = true;
+        $("enInlineCancel").disabled = false;
+    });
+}
+
+async function enRun(type, params) {
+    const label = actions[type] || type;
+    const {id} = await enApi("/api/jobs", {method:"POST", body:{type,params}});
+    currentJob = id;
+    const bar = $("enInlineProgress");
+    bar.value = 0;
+    bar.hidden = false;
+    $("enInlineCancel").hidden = false;
+    enJobs(true);
+    for (;;) {
+        const job = await enApi("/api/jobs/"+id);
+        if (job.status === "cancelled") {
+            enFeedback(label+" cancelled.");
+            throw new Error("Job cancelled.");
+        }
+        if (job.status === "failed") throw new Error(job.error || label+" failed.");
+        if (job.status === "completed") {
+            enFeedback(label+" complete.");
+            return job.result;
+        }
+        bar.value = job.progress;
+        enFeedback(label+" · "+job.status+" · "+job.progress+"%");
+        await new Promise(resolve => setTimeout(resolve, 750));
+    }
+}
+
+async function enCancelCurrent() {
+    if (!currentJob) return;
+    $("enInlineCancel").disabled = true;
+    try { await enApi("/api/jobs/"+currentJob+"/cancel", {method:"POST"}); }
+    catch (error) {
+        enFeedback("",error.message);
+        $("enInlineCancel").disabled = false;
+    }
+}
+
+async function enBlob(kind,name) {
+    const res = await enApi(`/api/files/${kind}/${encodeURIComponent(name)}`, {raw:true});
+    return URL.createObjectURL(await res.blob());
+}
+
+function downloadBlob(url,name) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function enDownload(kind,name) {
+    downloadBlob(await enBlob(kind,name),name);
+}
+
+const basename = path => path.split(/[\\/]/).pop();
+
+function mediaURL(video, url) {
+    if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
+    video.src = url;
+    video.hidden = false;
+}
+
+function actionButton(label, fn) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.onclick = fn;
+    return button;
+}
+
+function showOutput(container, result) {
+    const name = basename(result.output);
+    const summary = document.createElement("p");
+    summary.className = "foot";
+    summary.textContent = `${name} · ${result.size.join(" × ")} · ${result.duration}s`;
+    const buttons = document.createElement("div");
+    buttons.className = "en-row";
+    buttons.append(actionButton("Download MP4", () => enNeed(() => enDownload("outputs", name))));
+    for (const ext of ["srt", "vtt"]) {
+        if (result[ext]) buttons.append(actionButton("Download "+ext.toUpperCase(), () => enNeed(() => enDownload("outputs", basename(result[ext])))));
+    }
+    container.replaceChildren(summary, buttons);
+    const notes = [result.notes?.captions, result.notes?.audio, result.notes?.reframe].filter(Boolean);
+    if (notes.length) {
+        const note = document.createElement("small");
+        note.textContent = notes.join(" · ");
+        container.append(note);
+    }
+}
+
+async function lbRefresh() {
+    const files = await enApi("/api/files");
+    EN.files = files;
+    ckPopulate();
+    $("lbPath").textContent = "Workspace: "+files.workspace;
+    for (const [kind,id,items] of [["media","lbMedia",files.media],["outputs","lbOut",files.outputs]]) {
+        const container = $(id);
+        container.replaceChildren();
+        for (const item of items) {
+            const row = document.createElement("div"), name = document.createElement("b"), size = document.createElement("small");
+            row.className = "en-file";
+            name.textContent = item.name;
+            size.textContent = (item.size/1048576).toFixed(1)+" MB";
+            const buttons = document.createElement("div");
+            buttons.className = "en-row";
+            if (videoPattern.test(item.name)) {
+                buttons.append(actionButton("Play", () => enNeed(async() => {
+                    const video = $("lbVideo");
+                    mediaURL(video, await enBlob(kind,item.name));
+                    video.scrollIntoView({block:"nearest"});
+                    video.play().catch(()=>{});
+                })));
+                if (kind === "media") buttons.append(actionButton("Edit", () => enNeed(() => edOpen(item.name))));
+            }
+            if (kind === "media" && (videoPattern.test(item.name) || audioPattern.test(item.name))) {
+                buttons.append(actionButton("Transcribe", () => ckOpen(item.name)));
+            }
+            buttons.append(actionButton("Download", () => enNeed(() => enDownload(kind,item.name))),
+                actionButton("Delete", () => enNeed(() => lbDel(kind,item.name))));
+            row.append(name,size,buttons);
+            container.append(row);
+        }
+        if (!items.length) container.textContent = kind === "media" ? "No media yet." : "No exports yet.";
+    }
+}
+
+async function lbDel(kind,name) {
+    if (!confirm("Delete "+name+" from the engine workspace?")) return;
+    await enApi(`/api/files/${kind}/${encodeURIComponent(name)}`, {method:"DELETE"});
+    if (kind === "media") {
+        transcripts.delete(name);
+        videoInfo.delete(name);
+    }
+    await lbRefresh();
+}
+
+async function lbUpload(file) {
+    if (!file) return null;
+    const data = new FormData();
+    data.append("file",file);
+    const item = await enApi("/api/files/upload",{method:"POST",body:data});
+    videoInfo.delete(item.name);
+    transcripts.delete(item.name);
+    await lbRefresh();
+    return item.name;
+}
+
+function videoUpload(input, destination) {
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    enNeed(async () => {
+        enFeedback("Adding "+file.name+"…");
+        const name = await lbUpload(file);
+        if (destination === "editor") await edOpen(name);
+        else if (destination === "clipper") ckOpen(name);
+        enFeedback("Added "+name+".");
+    });
+}
+
+async function lbImport() {
+    const path = $("lbPathIn").value.trim();
+    if (!path) throw new Error("Paste the path to a media file first.");
+    const item = await enApi("/api/files/import",{method:"POST",body:{path}});
+    $("lbPathIn").value = "";
+    videoInfo.delete(item.name);
+    transcripts.delete(item.name);
+    await lbRefresh();
+    enFeedback("Added "+item.name+".");
+}
+
+function ckPopulate() {
+    for (const [id,accept] of [["ckFile",name=>videoPattern.test(name)||audioPattern.test(name)],["edFile",name=>videoPattern.test(name)]]) {
+        const field = $(id), previous = field.value;
+        const names = (EN.files?.media || []).map(file => file.name).filter(accept);
+        field.replaceChildren(new Option(names.length ? "Choose a source" : "Add media to get started",""),
+            ...names.map(name=>new Option(name,name)));
+        if (names.includes(previous)) field.value = previous;
+        else if (previous && id === "ckFile") ckPick();
+        else if (previous) edPick();
+    }
+}
+
+function ckName() {
+    const name = $("ckFile").value;
+    if (!name) throw new Error("Choose a source or add media first.");
+    return name;
+}
+
+function ckOpen(name) {
+    $("ckFile").value = name;
+    ckPick();
+    switchTab("clipper");
+}
+
+function ckPick() {
+    const name = $("ckFile").value;
+    if (clipSource !== name) {
+        clipSource = name;
+        EN.clips = [];
+        $("ckClips").replaceChildren();
+        $("ckInfo").textContent = "";
+        $("ckOut").replaceChildren();
+        $("ckVideo").pause();
+        if ($("ckVideo").src.startsWith("blob:")) URL.revokeObjectURL($("ckVideo").src);
+        $("ckVideo").removeAttribute("src");
+        $("ckVideo").hidden = true;
+    }
+    ckRenderSegs();
+}
+
+async function probeSource(name) {
+    if (!videoInfo.has(name)) videoInfo.set(name, await enRun("probe",{path:name}));
+    return videoInfo.get(name);
+}
+
+async function ckProbe() {
+    const name = ckName(), info = await probeSource(name);
+    if ($("ckFile").value !== name) return;
+    $("ckInfo").textContent = info.has_video
+        ? `${info.width} × ${info.height} · ${info.duration.toFixed(2)}s · ${info.vcodec}`
+        : `Audio · ${info.duration.toFixed(2)}s · ${info.acodec}`;
+}
+
+async function ckScenes() {
+    const name = ckName();
+    if (!videoPattern.test(name)) throw new Error("Choose a video to detect scenes.");
+    const result = await enRun("scenes",{path:name});
+    if ($("ckFile").value === name) $("ckInfo").textContent = result.scenes.length+" scene(s): "+result.scenes.slice(0,12).map(scene=>scene.start+"s").join(", ");
+}
+
+async function ckTranscribe() {
+    const name = ckName();
+    const result = await enRun("transcribe",{path:name});
+    transcripts.set(name, {segments:result.segments, note:result.segments.length
+        ? "Whisper "+result.model+" · language "+result.language+" · word timestamps"
+        : "Whisper found no speech in this file."});
+    if ($("ckFile").value === name) ckRenderSegs();
+    edCaptions();
+}
+
+function ckImportSub(input) {
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    enNeed(async()=>{
+        const name = ckName();
+        const result = await enApi("/api/transcript/parse",{method:"POST",body:{text:await file.text()}});
+        transcripts.set(name,{segments:result.segments,note:"Imported "+file.name+". "+result.note});
+        if ($("ckFile").value === name) ckRenderSegs();
+        edCaptions();
+    });
+}
+
+function ckRenderSegs() {
+    const entry = transcripts.get($("ckFile").value);
+    $("ckTrNote").textContent = entry?.note || "No transcript for this source.";
+    $("ckSegs").innerHTML = (entry?.segments || []).map((seg,i)=>`<div class="en-seg">
+      <input aria-label="Subtitle ${i+1} start" type="number" min="0" step="0.001" value="${seg.start.toFixed(3)}" onchange="ckEditSeg(${i},'start',this)">
+      <input aria-label="Subtitle ${i+1} end" type="number" min="0" step="0.001" value="${seg.end.toFixed(3)}" onchange="ckEditSeg(${i},'end',this)">
+      <input aria-label="Subtitle ${i+1} text" value="${enH(seg.text)}" onchange="ckEditSeg(${i},'text',this)">
+    </div>`).join("");
+}
+
+function ckEditSeg(index,key,input) {
+    const entry = transcripts.get($("ckFile").value), row = entry.segments[index];
+    const value = key === "text" ? input.value.trim() : input.valueAsNumber;
+    const start = key === "start" ? value : row.start;
+    const end = key === "end" ? value : row.end;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || value === "") {
+        input.value = row[key];
+        enFeedback("", "Enter subtitle text and an end time after its start.");
+        return;
+    }
+    row[key] = value;
+    const words = row.text.split(/\s+/).filter(Boolean), slice = (end-start)/words.length;
+    row.words = words.map((word,i)=>({word,start:start+i*slice,end:start+(i+1)*slice}));
+    row.word_timing = "estimated";
+    entry.note = "Edited lines use estimated word timings.";
+    $("ckTrNote").textContent = entry.note;
+    enFeedback();
+}
+
+function ckExportSubs(fmt) {
+    enNeed(async()=>{
+        const name = ckName(), segments = transcripts.get(name)?.segments || [];
+        if (!segments.length) throw new Error("Create or import a transcript first.");
+        const result = await enApi("/api/transcript/export",{method:"POST",body:{segments}});
+        downloadBlob(URL.createObjectURL(new Blob([result[fmt]],{type:"text/plain"})), name.replace(/\.[^.]+$/,"")+"."+fmt);
+    });
+}
+
+async function ckHighlights() {
+    const name = ckName(), segments = transcripts.get(name)?.segments || [];
+    if (!segments.length) throw new Error("Create or import a transcript first.");
+    const count = $("ckCount").valueAsNumber, min = $("ckMin").valueAsNumber, max = $("ckMax").valueAsNumber;
+    if (!Number.isInteger(count) || count < 1 || count > 20 || !(min > 0 && max >= min)) throw new Error("Choose 1–20 clips and a valid minimum and maximum duration.");
+    const result = await enRun("highlights",{segments,count,min_duration:min,max_duration:max});
+    if ($("ckFile").value !== name) return;
+    EN.clips = result.clips.map(clip=>({...clip,use:true,format:"portrait"}));
+    ckRenderClips(result.method);
+    if (!EN.clips.length) enFeedback("No clips fit those limits. Try a shorter minimum duration.");
+}
+
+function ckRenderClips(method) {
+    $("ckClips").innerHTML = `<p class="foot">Ranking method: ${enH(method)}</p>`+EN.clips.map((clip,i)=>`<div class="en-clip">
+      <div class="en-row"><label><input type="checkbox" ${clip.use?"checked":""} onchange="EN.clips[${i}].use=this.checked"> Clip ${i+1}</label>
+      <b>Estimated score ${clip.score}/100</b>
+      <label>Start (s) <input type="number" step="0.01" value="${clip.start.toFixed(3)}" onchange="EN.clips[${i}].start=this.valueAsNumber"></label>
+      <label>End (s) <input type="number" step="0.01" value="${clip.end.toFixed(3)}" onchange="EN.clips[${i}].end=this.valueAsNumber"></label>
+      <label>Ratio <select onchange="EN.clips[${i}].format=this.value"><option value="portrait">9:16</option><option value="landscape">16:9</option><option value="square">1:1</option></select></label>
+      <button onclick="enNeed(()=>ckOne(${i},'preview'))">Preview</button>
+      <button onclick="enNeed(()=>ckOne(${i},'render'))">Export MP4</button>
+      <button onclick="enNeed(()=>edOpen(ckName(),EN.clips[${i}]))">Edit clip</button></div>
+      <small>${enH(clip.text.slice(0,220))}</small><small>${clip.reasons.map(enH).join(" · ")}</small></div>`).join("");
+}
+
+function validateRange(start,end,duration) {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) throw new Error("Enter an end time greater than the start time.");
+    if (end > duration+0.001) throw new Error("End time exceeds the "+duration.toFixed(3)+"s source.");
+}
+
+function ckParams(clip,name,info) {
+    validateRange(clip.start,clip.end,info.duration);
+    return {source:name,start:clip.start,end:clip.end,segments:transcripts.get(name)?.segments || [],format:clip.format};
+}
+
+async function ckOne(index,kind) {
+    const name = ckName(), clip = EN.clips[index], info = await probeSource(name);
+    if (!info.has_video) throw new Error("Select a video to render an MP4.");
+    const result = await enRun(kind,ckParams(clip,name,info));
+    if ($("ckFile").value === name) await ckShow(result);
+    await lbRefresh();
+}
+
+async function ckShow(result) {
+    const video = $("ckVideo");
+    mediaURL(video,await enBlob("outputs",basename(result.output)));
+    showOutput($("ckOut"),result);
+}
+
+async function ckBatch() {
+    const name = ckName(), selected = EN.clips.filter(clip=>clip.use);
+    if (!selected.length) throw new Error("Select at least one clip.");
+    const info = await probeSource(name);
+    if (!info.has_video) throw new Error("Select a video to render an MP4.");
+    const result = await enRun("batch",{clips:selected.map(clip=>ckParams(clip,name,info))});
+    const success = result.results.filter(clip=>clip.ok);
+    if (success.length && $("ckFile").value === name) await ckShow(success[0]);
+    enFeedback(`${success.length}/${result.results.length} exported. See Media Library → Outputs.`,
+        result.results.map((clip,i)=>clip.ok?"":`Clip ${i+1}: ${clip.error}`).filter(Boolean).join(" "));
+    await lbRefresh();
+}
+
+function edName() {
+    const name = $("edFile").value;
+    if (!name) throw new Error("Choose a source video or add one first.");
+    return name;
+}
+
+function edCaptions() {
+    const entry = transcripts.get($("edFile").value);
+    $("edCaptionInfo").textContent = entry?.segments.length
+        ? entry.segments.length+" subtitle cues for this source."
+        : "Create or import a transcript for this source to add captions.";
+}
+
+function edPick() {
+    const video = $("edSourceVideo");
+    if (video.src.startsWith("blob:")) URL.revokeObjectURL(video.src);
+    video.removeAttribute("src");
+    video.removeAttribute("data-source");
+    video.load();
+    video.hidden = true;
+    $("edVideo").pause();
+    $("edVideo").hidden = true;
+    $("edViewLabel").hidden = true;
+    $("edEmpty").hidden = false;
+    $("edEmpty").textContent = $("edFile").value ? "Show source to set trim points, or render a preview." : "Choose a video to start editing.";
+    $("edStart").value = "0";
+    $("edEnd").value = "";
+    $("edBroll").replaceChildren();
+    $("edSourceInfo").textContent = "";
+    edCaptions();
+}
+
+async function edOpen(name,clip) {
+    if (!videoPattern.test(name)) throw new Error("Choose a video file to open the editor.");
+    $("edFile").value = name;
+    edPick();
+    if (clip) {
+        $("edStart").value = clip.start;
+        $("edEnd").value = clip.end;
+        $("edFmt").value = clip.format;
+    }
+    switchTab("editor");
+}
+
+function edView(source) {
+    $("edSourceVideo").hidden = !source;
+    $("edVideo").hidden = source;
+    $(source ? "edVideo" : "edSourceVideo").pause();
+    $("edEmpty").hidden = true;
+    $("edViewLabel").hidden = false;
+    $("edViewLabel").textContent = source ? "Source video" : editorOutput.kind === "preview" ? "Rendered preview" : "Exported video";
+}
+
+async function edPlaySource() {
+    const name = edName(), info = await probeSource(name);
+    if ($("edFile").value !== name) return;
+    if (!info.has_video) throw new Error("This file has no video track.");
+    $("edSourceInfo").textContent = `${info.width} × ${info.height} · ${info.duration.toFixed(3)}s`;
+    const video = $("edSourceVideo");
+    if (video.dataset.source !== name) {
+        const url = await enBlob("media",name);
+        if ($("edFile").value !== name) { URL.revokeObjectURL(url); return; }
+        mediaURL(video,url);
+        video.dataset.source = name;
+    }
+    edView(true);
+}
+
+function edShowResult() {
+    if (!editorOutput) return;
+    edView(false);
+    $("edVideo").scrollIntoView({block:"nearest"});
+}
+
+async function edSetTrim(input) {
+    await edPlaySource();
+    const video = $("edSourceVideo");
+    if (video.readyState < 1) throw new Error("Wait for the source to load, then move the playhead.");
+    $(input).value = video.currentTime.toFixed(3);
+}
+
+function edAddBroll() {
+    const names = (EN.files?.media || []).map(file=>file.name).filter(name=>videoPattern.test(name)||/\.(png|jpe?g)$/i.test(name));
+    if (!names.length) throw new Error("Add a video or image in Media Library before adding an overlay.");
+    const row = document.createElement("div");
+    row.className = "en-row edb";
+    row.innerHTML = '<label>Overlay file <select></select></label><label>Start (s) <input type="number" min="0" step=".01" value="0"></label><label>End (s) <input type="number" min="0" step=".01" value="1"></label>';
+    row.querySelector("select").append(...names.map(name=>new Option(name,name)));
+    row.append(actionButton("Remove overlay",()=>row.remove()));
+    $("edBroll").append(row);
+}
+
+async function edRun(kind) {
+    const source = edName(), start = $("edStart").valueAsNumber, enteredEnd = $("edEnd").valueAsNumber;
+    const settings = {segments:transcripts.get(source)?.segments || [],format:$("edFmt").value,captions:$("edCap").checked,
+        remove_silence:$("edSil").checked,audio_enhance:$("edAud").checked,reframe:$("edRef").value,
+        keywords:$("edKw").value.split(",").map(x=>x.trim()).filter(Boolean)};
+    const broll = [...$("edBroll").querySelectorAll(".edb")].map(row=>{
+        const [file,from,to] = row.querySelectorAll("select,input");
+        return {path:file.value,start:from.valueAsNumber,end:to.valueAsNumber};
+    });
+    const info = await probeSource(source), end = Number.isNaN(enteredEnd) ? info.duration : enteredEnd;
+    if (!info.has_video) throw new Error("This file has no video track.");
+    validateRange(start,end,info.duration);
+    broll.forEach(overlay=>validateRange(overlay.start,overlay.end,end-start));
+    const result = await enRun(kind,{source,start,end,broll,...settings});
+    const url = await enBlob("outputs",basename(result.output));
+    mediaURL($("edVideo"),url);
+    editorOutput = {kind};
+    showOutput($("edOut"),result);
+    $("edResultBtn").hidden = false;
+    edShowResult();
+    await lbRefresh();
+}
 /* ---- Content Factory ---- */
 const cfVoices=()=>JSON.parse(localStorage.getItem("cf-voices")||"{}");
 function cfVoiceInit(){const v=cfVoices();$("cfVoiceSel").innerHTML="<option value=''>(none)</option>"+Object.keys(v).map(k=>`<option>${enH(k)}</option>`).join("")}
@@ -58,6 +557,6 @@ async function pcCreate(){const w=$("pcWhen").value;try{await enApi("/api/publis
 async function pcDo(id,a){try{await enApi(`/api/publish/posts/${id}/${a}`,{method:"POST"});pcRefresh()}catch(e){alert(e.message)}}
 async function pcPublish(id){const t=prompt("This sends a REAL post through your Zernio account. Type PUBLISH to confirm.");if(t!=="PUBLISH")return;try{await enApi(`/api/publish/posts/${id}/publish`,{method:"POST",body:{confirm:"PUBLISH"}})}catch(e){alert(e.message)}pcRefresh()}
 async function pcLog(id){const l=await enApi(`/api/publish/posts/${id}/log`);alert(l.map(x=>new Date(x.ts*1e3).toLocaleString()+"  "+x.msg).join("\n"))}
-document.addEventListener("DOMContentLoaded",()=>{if(!$("enUrl"))return;$("enUrl").value=EN.url;$("enToken").value=EN.token;$("enRemember").checked=!!localStorage.getItem("en-token");cfVoiceInit();if(EN.token)enConnect()});
-(function(){const _sw=window.switchTab;window.switchTab=function(t,f){_sw(t,f);if(!EN.ok)return;if(t==="calendar")pcRefresh().catch(e=>console.warn(e));if(t==="library"||t==="clipper"||t==="editor")lbRefresh().catch(()=>{});if(t==="engine")enConnectRefresh()}})();
+document.addEventListener("DOMContentLoaded",()=>{if(!$("enUrl"))return;$("enUrl").value=EN.url;$("enToken").value=EN.token;$("enRemember").checked=!!localStorage.getItem("en-token");cfVoiceInit();ckPopulate();edCaptions();enWorkflow(activeTab);if(EN.token)enConnect()});
+(function(){const _sw=window.switchTab;window.switchTab=function(t,f){_sw(t,f);enWorkflow(t);if(!EN.ok)return;if(t==="calendar")pcRefresh().catch(e=>console.warn(e));if(t==="library"||t==="clipper"||t==="editor")lbRefresh().catch(e=>enFeedback("",e.message));if(t==="engine")enConnectRefresh()}})();
 async function enConnectRefresh(){try{EN.st=await enApi("/api/status");enRenderStatus();enJobs(true)}catch(e){}}

@@ -1,5 +1,5 @@
 """AI Command Office Local Engine. Binds 127.0.0.1 only; every /api route needs the bearer token."""
-import re, secrets, shutil
+import math, re, secrets, shutil, tempfile
 from pathlib import Path
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel
 from . import config, content, handlers, hardware, jobs, product, publisher, textproc as tp
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 TOKEN = config.get_token()
 app = FastAPI(title="AI Command Office Local Engine", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=config.ALLOWED_ORIGINS, allow_origin_regex=r"^http://(127\.0\.0\.1|localhost)(:\d+)?$",
@@ -48,10 +48,21 @@ def _name(n):
     return n
 
 
+def _media_destination(name):
+    dst = config.MEDIA / _name(name)
+    if dst.exists() or dst.is_symlink():
+        dst = dst.with_name(f"{dst.stem[:100]}-{secrets.token_hex(5)}{dst.suffix}")
+    return dst
+
+
 @app.post("/api/files/upload", dependencies=[Depends(auth)])
-async def upload(file: UploadFile = File(...)):
-    dst = config.MEDIA / _name(file.filename)
-    with open(dst, "wb") as f: shutil.copyfileobj(file.file, f, 1 << 20)
+def upload(file: UploadFile = File(...)):
+    dst = _media_destination(file.filename)
+    with tempfile.TemporaryDirectory(dir=config.MEDIA) as tmp:
+        staged = Path(tmp) / dst.name
+        with staged.open("wb") as out:
+            shutil.copyfileobj(file.file, out, 1 << 20)
+        staged.replace(dst)
     return {"name": dst.name, "size": dst.stat().st_size}
 
 
@@ -65,18 +76,26 @@ def import_path(r: ImportReq):
     src = Path(raw).expanduser()
     if src.is_dir(): raise HTTPException(400, "That path is a folder. Give the full path of a video file.")
     if not src.is_file(): raise HTTPException(404, "file not found on this computer")
-    dst = config.MEDIA / _name(src.name)
-    if r.copy_file: shutil.copy2(src, dst)
-    else:
-        dst.unlink(missing_ok=True)
-        try: dst.symlink_to(src.resolve())
-        except OSError: shutil.copy2(src, dst)   # Windows without symlink privilege
-    return {"name": dst.name, "size": src.stat().st_size}
+    current = config.MEDIA / _name(src.name)
+    if current.exists() and src.resolve() == current.resolve() and not r.copy_file:
+        return {"name": current.name, "size": current.stat().st_size}
+    dst = _media_destination(src.name)
+    with tempfile.TemporaryDirectory(dir=config.MEDIA) as tmp:
+        staged = Path(tmp) / dst.name
+        if r.copy_file:
+            shutil.copy2(src, staged)
+        else:
+            try:
+                staged.symlink_to(src.resolve())
+            except OSError:
+                shutil.copy2(src, staged)   # Windows without symlink privilege
+        staged.replace(dst)
+    return {"name": dst.name, "size": dst.stat().st_size}
 
 
 @app.get("/api/files", dependencies=[Depends(auth)])
 def files():
-    f = lambda d, k: [{"name": p.name, "kind": k, "size": p.stat().st_size, "mtime": p.stat().st_mtime} for p in sorted(d.iterdir()) if p.is_file() or p.is_symlink()]
+    f = lambda d, k: [{"name": p.name, "kind": k, "size": p.stat().st_size, "mtime": p.stat().st_mtime} for p in sorted(d.iterdir()) if p.is_file()]
     return {"media": f(config.MEDIA, "media"), "outputs": f(config.OUT, "outputs"), "workspace": str(config.WORK)}
 
 
@@ -98,7 +117,7 @@ def delete(kind: str, name: str): _file(kind, name).unlink(); return {"deleted":
 class JobReq(BaseModel): type: str; params: dict = {}
 
 
-NO_VIDEO = "No video selected. Import one in Media Library, then pick it from the Video dropdown."
+NO_VIDEO = "Choose a source file or add one using Add media."
 NEEDS = {"probe": "path", "scenes": "path", "transcribe": "path", "render": "source", "preview": "source"}
 
 
@@ -125,7 +144,9 @@ def _validate(jtype, params):
         for c in ([params] if jtype != "batch" else [{**(params.get("defaults") or {}), **c} for c in params.get("clips") or []]):
             if not c.get("source"): raise HTTPException(400, NO_VIDEO)
             try:
-                if float(c["end"]) <= float(c["start"]): raise HTTPException(400, "clip end must be after start")
+                start, end = float(c["start"]), float(c["end"])
+                if not (math.isfinite(start) and math.isfinite(end) and 0 <= start < end):
+                    raise HTTPException(400, "Trim end must be after a non-negative start.")
             except (KeyError, TypeError, ValueError): raise HTTPException(400, "clip needs numeric start and end (seconds)")
             if c.get("format", "portrait") not in ("portrait", "landscape", "square"): raise HTTPException(400, "format must be portrait, landscape or square")
     if jtype == "batch" and not params.get("clips"): raise HTTPException(400, "batch needs at least one clip")
@@ -216,7 +237,7 @@ def office():
         h = h.replace("<!--ENGINE_UI_PANELS-->", (_worker / "engine-ui.html").read_text(encoding="utf-8"))
         h = h.replace("/*ENGINE_UI_SCRIPT*/", (_worker / "engine-ui.js").read_text(encoding="utf-8").replace("</script", "<\\/script"))
     except OSError:
-        raise HTTPException(404, "app/worker not found next to local-engine; download the whole repository ZIP")
+        raise HTTPException(404, "app/worker not found next to local-engine; run the Office from the Workos Git checkout")
     h = h.replace("</body>", "<script>document.title+=' · build %s'</script></body>" % _build(), 1)
     return Response(h, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 

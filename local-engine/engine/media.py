@@ -1,5 +1,5 @@
 """FFmpeg/OpenCV/PySceneDetect processing. Every function either does real work or raises."""
-import json, re, subprocess
+import json, math, re, subprocess
 from pathlib import Path
 from . import config, textproc as tp
 
@@ -124,6 +124,12 @@ def render_clip(ctx, p, segs, out_mp4, preview=False):
     src, a, b = p["source"], float(p["start"]), float(p["end"]); dur = b - a
     info = probe(src); W0, H0 = info["width"], info["height"]
     if not info["has_video"]: raise RuntimeError("source has no video stream")
+    if not (math.isfinite(a) and math.isfinite(b) and 0 <= a < b):
+        raise ValueError("Enter an end time greater than the start time, both in seconds.")
+    if a >= info["duration"] or b > info["duration"] + 0.05:
+        raise ValueError(f"Trim range must fit within the source duration ({info['duration']:.3f}s).")
+    b = min(b, info["duration"])
+    dur = b - a
     OW, OH = SIZES[p.get("format", "portrait")]
     if preview: OW, OH = OW // 2, OH // 2
     A = OW / OH; notes = {}
@@ -139,7 +145,7 @@ def render_clip(ctx, p, segs, out_mp4, preview=False):
     else: vf = "null"; notes["reframe"] = "none needed"
     vf += f",scale={OW}:{OH}:flags=lanczos,setsar=1"
     keep = [(0.0, dur)]
-    if p.get("remove_silence"):
+    if p.get("remove_silence") and info["has_audio"]:
         sil = silences(ctx, src, a, b); keep = keep_segments(sil, dur)
         notes["silence_removed_s"] = round(dur - sum(y - x for x, y in keep), 2)
     new_dur = sum(y - x for x, y in keep)
@@ -159,15 +165,22 @@ def render_clip(ctx, p, segs, out_mp4, preview=False):
     inputs = ["-ss", a, "-t", dur, "-i", src]
     for k, br in enumerate(p.get("broll") or []):
         if not Path(br["path"]).is_file(): raise FileNotFoundError(f"B-roll file not found: {br['path']}")
-        if float(br["end"]) <= float(br["start"]): raise ValueError("B-roll end must be after start")
-        ip = ["-loop", "1", "-t", br["end"]] if Path(br["path"]).suffix.lower() in (".png", ".jpg", ".jpeg") else ["-stream_loop", "-1", "-t", br["end"]]
+        start, end = float(br["start"]), float(br["end"])
+        if not (0 <= start < end <= new_dur + 0.005):
+            raise ValueError(f"B-roll {k + 1} must fit inside the {new_dur:.2f}s output after any silence removal.")
+        end = min(end, new_dur)
+        ip = ["-loop", "1", "-t", end - start] if Path(br["path"]).suffix.lower() in (".png", ".jpg", ".jpeg") else ["-stream_loop", "-1", "-t", end - start]
         inputs += [*ip, "-i", br["path"]]; n = k + 1
-        g += (f";[{n}:v]scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setpts=PTS-STARTPTS+{br['start']}/TB[b{k}]"
-              f";[{last}][b{k}]overlay=enable='between(t,{br['start']},{br['end']})'[o{k}]"); last = f"o{k}"
+        g += (f";[{n}:v]scale={OW}:{OH}:force_original_aspect_ratio=increase,crop={OW}:{OH},setpts=PTS-STARTPTS+{start}/TB[b{k}]"
+              f";[{last}][b{k}]overlay=eof_action=pass:enable='between(t,{start},{end})'[o{k}]"); last = f"o{k}"
         notes.setdefault("broll", []).append(br["path"])
-    ass = None
     words = [w for w in tp.words_in(segs, a, b)]
-    mapped = [{**w, "start": remap(w["start"] - a, keep), "end": remap(w["end"] - a, keep)} for w in words if any(x <= w["start"] - a <= y for x, y in keep)]
+    mapped = []
+    for word in words:
+        start = remap(max(0, word["start"] - a), keep)
+        end = remap(min(dur, word["end"] - a), keep)
+        if end > start:
+            mapped.append({**word, "start": start, "end": end})
     if p.get("captions", True) and mapped:
         tmp = config.TMP / f"cap_{ctx.id}.ass"
         kws = p.get("keywords") or tp.keywords(" ".join(w["word"] for w in mapped))
@@ -177,20 +190,24 @@ def render_clip(ctx, p, segs, out_mp4, preview=False):
             notes["caption_timing"] = "estimated (imported subtitles; not word-aligned)"
     elif p.get("captions", True): notes["captions"] = "skipped: no transcript in this range"
     af = []
-    if p.get("audio_enhance", True): af = ["highpass=f=80", "afftdn=nf=-25", "loudnorm=I=-16:TP=-1.5:LRA=11"]
+    if p.get("audio_enhance", True) and info["has_audio"]: af = ["highpass=f=80", "afftdn=nf=-25", "loudnorm=I=-16:TP=-1.5:LRA=11"]
     g += f";[ac]{','.join(af) if af else 'anull'}[ao]"
     gf = config.TMP / f"graph_{ctx.id}.txt"; gf.write_text(g)
     enc = ["-c:v", "libx264", "-preset", "ultrafast" if preview else "medium", "-crf", "30" if preview else "20", "-pix_fmt", "yuv420p"]
     output_args = [gf.name, "-map", f"[{last}]", "-map", "[ao]", *enc,
-                   "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", new_dur, str(out_mp4)]
+                   "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-t", new_dur, str(out_mp4)]
     progress = dict(duration=new_dur, base=30, span=70, cwd=str(config.TMP))
     try:
-        ctx.ffmpeg([*inputs, "-/filter_complex", *output_args], **progress)
-    except RuntimeError as exc:
-        # Older FFmpeg builds require the legacy spelling for a graph file.
-        if "Unrecognized option '/filter_complex'" not in str(exc):
-            raise
-        ctx.check()
-        ctx.ffmpeg([*inputs, "-filter_complex_script", *output_args], **progress)
+        try:
+            ctx.ffmpeg([*inputs, "-/filter_complex", *output_args], **progress)
+        except RuntimeError as exc:
+            # Older FFmpeg builds require the legacy spelling for a graph file.
+            if "Unrecognized option '/filter_complex'" not in str(exc):
+                raise
+            ctx.ffmpeg([*inputs, "-filter_complex_script", *output_args], **progress)
+    finally:
+        gf.unlink(missing_ok=True)
+        if p.get("captions", True) and mapped:
+            tmp.unlink(missing_ok=True)
     cues = tp.build_cues(mapped)
     return {"output": str(out_mp4), "duration": round(new_dur, 2), "size": [OW, OH], "notes": notes, "cues": cues}

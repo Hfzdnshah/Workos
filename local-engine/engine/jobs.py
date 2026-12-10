@@ -67,6 +67,7 @@ class Ctx:
     """Handed to each handler. All long work must go through log/progress/check/ffmpeg."""
     def __init__(self, jid):
         self.id, self.proc = jid, None
+        self.progress_range = (0, 1)
         self.cancel = threading.Event()
         self.running = threading.Event(); self.running.set()   # cleared == paused
 
@@ -75,7 +76,8 @@ class Ctx:
             c.execute("INSERT INTO logs(job_id,ts,msg) VALUES(?,?,?)", (self.id, time.time(), str(msg)[:2000]))
 
     def progress(self, pct):
-        _set(self.id, progress=round(max(0.0, min(100.0, pct)), 1))
+        start, scale = self.progress_range
+        _set(self.id, progress=round(start + scale * max(0.0, min(100.0, pct)), 1))
 
     def check(self):
         if self.cancel.is_set(): raise Cancelled()
@@ -84,6 +86,7 @@ class Ctx:
 
     def ffmpeg(self, args, duration=None, base=0.0, span=100.0, cwd=None):
         """Run ffmpeg with real progress from -progress. Maps to base..base+span percent."""
+        self.check()
         cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", *map(str, args)]
         self.log("ffmpeg " + " ".join(map(str, args))[:600])
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd)

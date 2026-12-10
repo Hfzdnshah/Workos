@@ -5,7 +5,11 @@ title AI Command Office - Local Engine
 where python >nul 2>nul || (echo Python 3.10+ not found. Install: winget install -e --id Python.Python.3.12 & pause & exit /b 1)
 where ffmpeg >nul 2>nul || (echo FFmpeg not found. Install: winget install -e --id Gyan.FFmpeg  then reopen this window. & pause & exit /b 1)
 if not exist .venv ( echo First run: creating environment... & python -m venv .venv || (pause & exit /b 1) )
-where git >nul 2>nul && if exist "..\.git" ( echo Checking for updates... & git -C .. pull --ff-only )
+where git >nul 2>nul || (echo Git not found. Install Git and run Update-Once.bat. & pause & exit /b 1)
+if not exist "..\.git" (echo This folder is outside the Workos Git checkout. Run Update-Once.bat and start from the cloned folder. & pause & exit /b 1)
+echo Checking for updates...
+git -C .. pull --ff-only || (echo Update failed. Check the Git error above before restarting. & pause & exit /b 1)
+git -C .. log -1 --format="Starting Workos build %%h"
 call .venv\Scripts\activate.bat
 fc /b requirements.txt .venv\.deps-ok >nul 2>nul
 if errorlevel 1 (
