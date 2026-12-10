@@ -17,7 +17,11 @@ if not defined OFFICE_GIT (
 )
 for %%G in ("%OFFICE_GIT%") do set "PATH=%%~dpG;%PATH%"
 
-rem Check this folder, then the normal install paths. ZIP folders are left alone.
+set "OFFICE_BUNDLE=%~dp0Workos.bundle"
+if exist "%OFFICE_BUNDLE%" goto packaged
+set "OFFICE_BUNDLE="
+
+rem Reuse a compatible checkout, leaving older or unrelated folders alone.
 set "OFFICE_REPO=%~dp0."
 call :check_checkout
 if not errorlevel 1 goto update
@@ -28,14 +32,39 @@ if not exist "%OFFICE_REPO%" goto clone
 set "OFFICE_REPO=%USERPROFILE%\Workos-Office"
 call :check_checkout
 if not errorlevel 1 goto update
+if not exist "%OFFICE_REPO%" goto clone
+set "OFFICE_POOL=%LOCALAPPDATA%\AICommandOffice\checkouts"
+goto managed
 
-if exist "%OFFICE_REPO%" (
-    echo Workos-Office already exists but is not the expected Git checkout.
-    echo Folder preserved: "%OFFICE_REPO%"
-    goto failed
-)
+:packaged
+if exist "%~dp0Install-Caveman-for-Codex.cmd" call "%~dp0Install-Caveman-for-Codex.cmd" --quiet
+set "OFFICE_POOL=%~dp0."
+
+:managed
+if not exist "%OFFICE_POOL%\" mkdir "%OFFICE_POOL%" || goto failed
+set "OFFICE_INDEX=0"
+
+:choose_checkout
+set "OFFICE_REPO=%OFFICE_POOL%\Workos"
+if not "%OFFICE_INDEX%"=="0" set "OFFICE_REPO=%OFFICE_POOL%\Workos-%OFFICE_INDEX%"
+call :check_checkout
+if not errorlevel 1 goto update
+if not exist "%OFFICE_REPO%" goto clone
+set /a OFFICE_INDEX+=1 >nul
+if %OFFICE_INDEX% LSS 100 goto choose_checkout
+echo No free Workos folder found under "%OFFICE_POOL%".
+goto failed
+
 :clone
-echo [1/3] Cloning Workos into "%OFFICE_REPO%" ...
+echo [1/3] Setting up "%OFFICE_REPO%" ...
+if not defined OFFICE_BUNDLE goto clone_online
+"%OFFICE_GIT%" clone --branch "%OFFICE_BRANCH%" --single-branch "%OFFICE_BUNDLE%" "%OFFICE_REPO%"
+if errorlevel 1 goto update_failed
+"%OFFICE_GIT%" -C "%OFFICE_REPO%" remote set-url origin "%OFFICE_REMOTE%"
+if errorlevel 1 goto update_failed
+goto launch
+
+:clone_online
 "%OFFICE_GIT%" clone --branch "%OFFICE_BRANCH%" --single-branch "%OFFICE_REMOTE%" "%OFFICE_REPO%"
 if errorlevel 1 goto update_failed
 goto launch
