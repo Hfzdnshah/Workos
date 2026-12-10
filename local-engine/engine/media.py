@@ -181,8 +181,16 @@ def render_clip(ctx, p, segs, out_mp4, preview=False):
     g += f";[ac]{','.join(af) if af else 'anull'}[ao]"
     gf = config.TMP / f"graph_{ctx.id}.txt"; gf.write_text(g)
     enc = ["-c:v", "libx264", "-preset", "ultrafast" if preview else "medium", "-crf", "30" if preview else "20", "-pix_fmt", "yuv420p"]
-    ctx.ffmpeg([*inputs, "-filter_complex_script", gf.name, "-map", f"[{last}]", "-map", "[ao]", *enc,
-                "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", new_dur, str(out_mp4)],
-               duration=new_dur, base=30, span=70, cwd=str(config.TMP))
+    output_args = [gf.name, "-map", f"[{last}]", "-map", "[ao]", *enc,
+                   "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-t", new_dur, str(out_mp4)]
+    progress = dict(duration=new_dur, base=30, span=70, cwd=str(config.TMP))
+    try:
+        ctx.ffmpeg([*inputs, "-/filter_complex", *output_args], **progress)
+    except RuntimeError as exc:
+        # Older FFmpeg builds require the legacy spelling for a graph file.
+        if "Unrecognized option '/filter_complex'" not in str(exc):
+            raise
+        ctx.check()
+        ctx.ffmpeg([*inputs, "-filter_complex_script", *output_args], **progress)
     cues = tp.build_cues(mapped)
     return {"output": str(out_mp4), "duration": round(new_dur, 2), "size": [OW, OH], "notes": notes, "cues": cues}
