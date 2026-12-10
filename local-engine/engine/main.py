@@ -1,5 +1,6 @@
 """AI Command Office Local Engine. Binds 127.0.0.1 only; every /api route needs the bearer token."""
 import math, re, secrets, shutil, tempfile
+from functools import lru_cache
 from pathlib import Path
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,11 +31,13 @@ def auth(request: Request):
 
 
 @app.on_event("startup")
-def _start(): config.ensure_dirs(); jobs.start_worker(); publisher.init()
+def _start():
+    _build()  # Capture the running revision before subsequent pulls change HEAD.
+    config.ensure_dirs(); jobs.start_worker(); publisher.init()
 
 
 @app.get("/health")
-def health(): return {"ok": True, "service": "ai-command-office-engine", "version": VERSION}
+def health(): return {"ok": True, "service": "ai-command-office-engine", "version": VERSION, "build": _build()}
 
 
 @app.get("/api/status", dependencies=[Depends(auth)])
@@ -229,6 +232,7 @@ def ui():
     return Response("AI Command Office Local Engine is running.\nOpen http://127.0.0.1:%d/office for the Office (new tabs), or use your hosted Office and paste the token." % config.PORT, media_type="text/plain")
 
 
+@lru_cache(maxsize=1)
 def _build():
     try:
         import subprocess

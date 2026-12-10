@@ -2,12 +2,12 @@
 
 Free, local-first. Runs on your PC; binds to `127.0.0.1` only; every `/api/*` call needs the bearer token printed at start-up (also stored in `%USERPROFILE%\.ai-command-office\engine-token`).
 
-## Install (Windows 10/11)
-1. Install Python 3.10+ and FFmpeg: `winget install -e --id Python.Python.3.12` and `winget install -e --id Gyan.FFmpeg`.
-2. Double-click **Start-Engine.bat** (first run installs dependencies). Copy the token it prints.
-3. Open **http://127.0.0.1:8765/office** (served by the engine; no browser permission issues) or your hosted Office → **Local AI Engine** → paste token → **Connect**. The page tells you exactly why if the browser cannot reach `127.0.0.1`.
-4. Optional: Ollama (`ollama pull llama3.2:3b`) for highlight annotations and Content Factory; HyperFrames/Remotion via `Install-Video-Stack.ps1`.
-5. Optional publishing: set `ZERNIO_API_KEY` in the environment before starting the engine.
+## Start Office on Windows 10/11
+1. Install Python 3.10+ and FFmpeg once. The launcher uses Git for Windows if present, or downloads portable Git for your user profile. Install Ollama once if you use Content Factory.
+2. Download [Start-Office.cmd](../Start-Office.cmd) once and double-click it as your normal user. It finds or clones the Workos Git checkout, pulls updates, installs changed Python dependencies, and opens the local Office when the engine is ready. If an older engine is already running, close its console window before retrying.
+3. On the first browser connection, use **Local AI Engine → Connect** with the token printed by the engine. Select **remember on this device** if you want the same browser to reuse it.
+4. The launcher starts Ollama if needed, uses any installed model, and downloads `llama3.2:3b` only if the local model list is empty. Office opens while that first download runs. The engine window stays open while Office is running.
+5. For publishing, set `ZERNIO_API_KEY` in the engine environment. HyperFrames, Remotion and other optional services have their own setup.
 
 ## Hardware / cost disclosure
 * Needs no paid API. CPU works; NVIDIA GPU speeds up Whisper (auto-detected, CPU fallback).
