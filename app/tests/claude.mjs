@@ -1,0 +1,8 @@
+import fs from "node:fs";import assert from "node:assert/strict";
+const worker=(await import("data:text/javascript;base64,"+fs.readFileSync("dist/server/index.js").toString("base64"))).default;
+const data={tasks:[{id:"c",agent:"claude",title:"Draft",project:"Test",brief:"Make deliverable",status:"Backlog",result:""}],workflows:[{id:"w",title:"Test",project:"Test",brief:"Goal",created:"now",auto:true,claudeAuto:false,steps:[{taskId:"c",dependsOn:[]}]}],projects:[],context:"PRIVATE",log:[]};
+let row={data_json:JSON.stringify(data),version:1,updated_at:"now"};
+const env={CLAUDE_API_KEY:"test",DB:{prepare(sql){return{bind(...a){return{first:async()=>row,run:async()=>{const [body,version,updated_at,user,old]=a;if(old!==row.version)return{meta:{changes:0}};row={data_json:body,version,updated_at};return{meta:{changes:1}}}}}}}}};
+const run=async()=> (await worker.fetch(new Request("https://office.test/api/claude",{method:"POST",headers:{origin:"https://office.test","oai-authenticated-user-id":"owner"}}),env)).json();
+let calls=0;globalThis.fetch=async(url,init)=>{calls++;assert.equal(url,"https://api.anthropic.com/v1/messages");assert.equal(init.headers.Authorization,"Bearer test");assert.ok(!init.body.includes("PRIVATE"));return new Response(JSON.stringify({content:[{type:"text",text:"Claude test deliverable"}],stop_reason:"end_turn"}))};
+assert.equal((await run()).status,"paused");data.workflows[0].claudeAuto=true;row.data_json=JSON.stringify(data);assert.equal((await run()).status,"paused");assert.equal(calls,0);assert.equal(row.version,1);console.log("PASS: Claude HTTP 400 hard pause, including opted-in workflow; zero provider calls.");

@@ -1,0 +1,16 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const worker=(await import('data:text/javascript;base64,'+fs.readFileSync('dist/server/index.js').toString('base64'))).default;
+const keys=new Map();
+const env={GEMINI_KEY_ENCRYPTION_KEY:"ab".repeat(32),DB:{prepare(sql){return {bind(...a){return {first:async()=>sql.includes("gemini_connections")?keys.get(a[0])||null:null,run:async()=>{if(sql.startsWith("INSERT"))keys.set(a[0],{ciphertext:a[1],iv:a[2]});else if(sql.startsWith("DELETE"))keys.delete(a[0]);return {meta:{changes:1}}}}}}}}};
+const key="AIza"+"x".repeat(35);
+const req=(path,method,user,body,origin="https://office.test")=>new Request("https://office.test"+path,{method,headers:{"content-type":"application/json",...(user?{"oai-authenticated-user-id":user}:{}),origin},...(body?{body:JSON.stringify(body)}:{})});
+assert.equal((await worker.fetch(req("/api/gemini/key","PUT","", {key}),env)).status,401);
+assert.equal((await worker.fetch(req("/api/gemini/key","PUT","owner",{key},"https://other.test"),env)).status,403);
+assert.equal((await worker.fetch(req("/api/gemini/key","PUT","owner",{key}),env)).status,200);
+assert.ok(!JSON.stringify(keys.get("owner")).includes(key));assert.ok(keys.get("owner").iv);
+let result=await (await worker.fetch(req("/api/gemini","GET","owner"),env)).json();assert.equal(result.configured,true);assert.ok(!JSON.stringify(result).includes(key));
+assert.equal((await (await worker.fetch(req("/api/gemini","GET","other"),env)).json()).configured,false);
+keys.set("other",keys.get("owner"));assert.equal((await (await worker.fetch(req("/api/gemini","GET","other"),env)).json()).configured,false);
+assert.equal((await worker.fetch(req("/api/gemini/key","DELETE","owner"),env)).status,200);
+assert.equal((await (await worker.fetch(req("/api/gemini","GET","owner"),env)).json()).configured,false);
+console.log("PASS: authenticated secure key setup, encryption at rest, user-bound ciphertext, no plaintext in response, disconnected securely.");
