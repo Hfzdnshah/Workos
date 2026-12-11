@@ -1,0 +1,198 @@
+<style>
+.en-pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid var(--line)}
+.en-pill.connected{background:#0f3d2e;color:#6ee7c0;border-color:#1f7a5c}.en-pill.disconnected{background:#4a3a0f;color:#f2c66b;border-color:#8a6d1c}.en-pill.unavailable{background:#3a1c24;color:#ff8f9f;border-color:#7a3345}
+.en-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.en-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.en-job,.en-clip,.en-post,.en-file{background:#0c1523;border:1px solid var(--line);border-radius:9px;padding:10px;margin:8px 0;display:grid;gap:6px}
+.en-bar{height:8px;background:#1b2840;border-radius:5px;overflow:hidden}.en-bar>i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.en-panel input,.en-panel select,.en-panel textarea{background:#0c1523;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit;max-width:100%}
+.en-panel textarea{width:100%;min-height:90px}.en-panel video{max-width:100%;max-height:480px;border-radius:9px;background:#000}
+.en-seg{display:grid;grid-template-columns:78px 78px 1fr;gap:6px;margin:3px 0}.en-log{max-height:160px;overflow:auto;font:12px/1.4 ui-monospace,monospace;background:#070c15;padding:8px;border-radius:7px;white-space:pre-wrap}
+.en-warn{border-left:3px solid var(--yellow);padding:6px 10px;background:#2a2412;border-radius:6px;font-size:13px}.en-ok{color:var(--accent)}.en-bad{color:#ff8f9f}
+
+body:not([data-tab="phase1"]) .office-pinned .office-scene { display:none }
+body:is([data-tab="library"],[data-tab="editor"],[data-tab="clipper"],[data-tab="engine"],[data-tab="video"]) .global-sync { display:none }
+.office-pinned .office-nav { display:flex; flex-wrap:wrap; gap:10px 18px; position:static; background:var(--bg); border:0; padding:6px 0; }
+.office-nav-group { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+.office-nav-group > span { color:var(--muted); font-size:.83rem; font-weight:650; padding-right:4px; }
+.office-pinned .office-nav button { display:inline-flex; justify-content:center; align-items:center; flex-direction:row; gap:6px; min-height:38px; padding:6px 10px; white-space:nowrap; font-size:.88rem; }
+.office-nav .tab-count { position:static; }
+.video-workflow { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; }
+.video-workflow[hidden] { display:none; }
+.video-workflow .en-row { margin:0; }
+.video-workflow button[aria-current="step"] { border-color:#55b69f; color:#8ce6cf; background:#13302b; }
+.video-workflow [role="status"], .video-workflow [role="alert"] { flex:1 1 100%; margin:0; }
+.video-workflow progress { width:100%; height:12px; accent-color:var(--accent); }
+.editor-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(300px,.65fr); gap:16px; align-items:start; }
+.editor-preview { display:grid; gap:12px; min-width:0; }
+.editor-preview video { width:100%; max-height:420px; }
+.editor-preview video[hidden], .en-panel video[hidden] { display:none; }
+.editor-preview .ed-empty { min-height:175px; display:grid; place-content:center; text-align:center; padding:18px; background:#080e18; border:1px dashed var(--line); border-radius:9px; }
+.editor-preview .ed-empty[hidden] { display:none; }
+.editor-controls { display:grid; gap:13px; }
+.editor-controls label { display:grid; gap:5px; min-width:0; }
+.editor-controls input[type="checkbox"] { margin:0; }
+.editor-controls .en-check { display:flex; align-items:center; gap:8px; }
+.editor-controls details { border-top:1px solid var(--line); padding:10px 0; }
+.editor-controls summary { cursor:pointer; }
+.editor-trim { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.montage-panel { display:grid; gap:12px; }
+.montage-panel h3, .montage-panel p { margin:0; }
+.montage-panel video { width:100%; max-width:320px; }
+.montage-panel input[type="number"] { width:84px; }
+.editor-source { margin:0 0 16px; align-items:end; }
+.editor-source label { display:grid; gap:5px; min-width:0; }
+.editor-file { max-width:100%; min-width:0; }
+.en-output { display:grid; gap:7px; overflow-wrap:anywhere; }
+.en-file b { overflow-wrap:anywhere; }
+.en-panel input[type="file"] { max-width:100%; }
+@media(max-width:760px) {
+  .office-pinned { position:static; }
+  .main { padding-bottom:16px; }
+  .office-pinned .office-nav { gap:5px; }
+  .office-nav-group { flex-basis:100%; }
+  .office-nav-group > span { width:46px; }
+  .office-pinned .office-nav button { min-height:36px; padding:5px 8px; }
+  .editor-grid { grid-template-columns:minmax(0,1fr); }
+  .editor-preview video { max-height:340px; }
+  .en-seg { grid-template-columns:68px 68px minmax(0,1fr); }
+}
+</style>
+<div id="videoWorkflow" class="video-workflow" hidden>
+  <nav class="en-row" aria-label="Video workflow">
+    <button data-workspace="library" onclick="switchTab('library')">Add media</button>
+    <button data-workspace="clipper" onclick="switchTab('clipper')">Transcribe &amp; clip</button>
+    <button data-workspace="editor" onclick="switchTab('editor')">Edit &amp; export</button>
+  </nav>
+  <button id="enQuickConnect" onclick="switchTab('engine')">Connect local engine</button>
+  <p id="enInlineStatus" role="status" class="foot" hidden></p>
+  <p id="enInlineError" role="alert" class="en-bad" hidden></p>
+  <progress id="enInlineProgress" max="100" hidden aria-label="Job progress"></progress>
+  <button id="enInlineCancel" hidden onclick="enCancelCurrent()">Cancel job</button>
+</div>
+<div id="panel-engine" class="phase-panel en-panel" role="tabpanel" aria-labelledby="nav-engine" hidden>
+<section class="panel section"><div class="panelhead"><div><div class="sub">Phase 7 · Local-first processing</div><h2>Local AI Engine <span id="enState" class="en-pill disconnected">disconnected</span></h2><p class="foot">Runs on your own Windows PC (FFmpeg, Faster-Whisper, Ollama, OpenCV, PySceneDetect). Free: no extra API credits. Nothing is processed in the cloud.</p></div></div>
+<div class="en-row"><label>Engine URL <input id="enUrl" size="26" value="http://127.0.0.1:8765"></label><label>Access token <input id="enToken" type="password" size="30" placeholder="shown in the launcher window"></label><label><input type="checkbox" id="enRemember"> remember on this device</label><button class="primary" onclick="enConnect()">Connect</button><button onclick="enDisconnect()">Disconnect</button></div>
+<div id="enMsg" class="foot">Not connected. Start the engine with <b>Start-Engine.bat</b>, then paste its token here. Browsers may ask permission to reach local devices; if the test below fails, the exact error is shown.</div></section>
+<section class="panel section"><h3>Hardware &amp; recommended models</h3><div id="enHw" class="foot">—</div></section>
+<section class="panel section"><h3>Services</h3><div id="enSvc" class="en-grid"></div></section>
+<section class="panel section"><div class="panelhead"><h3>Job queue</h3><button onclick="enJobs()">Refresh</button></div><div id="enJobs" class="foot">No jobs.</div><div id="enLogBox" hidden><h4 id="enLogTitle"></h4><div id="enLog" class="en-log"></div></div></section>
+</div>
+<div id="panel-clipper" class="phase-panel en-panel" role="tabpanel" aria-labelledby="nav-clipper" hidden>
+<section class="panel section">
+  <div class="panelhead"><div><h2>Smart Clipper</h2><p class="foot">Make a gameplay montage or find clips from a transcript.</p></div></div>
+  <div class="en-row">
+    <label>Source <select class="editor-file" id="ckFile" onchange="ckPick()"></select></label>
+    <label>Add media <input type="file" accept="video/*,audio/*,.mkv,.avi" onchange="videoUpload(this,'clipper')"></label>
+  </div>
+  <details><summary>Transcript and individual clip tools</summary>
+  <div class="en-row">
+    <button class="primary" onclick="enNeed(ckTranscribe)">Transcribe (Whisper)</button>
+    <label>Import subtitles <input type="file" id="ckSub" accept=".srt,.vtt" onchange="ckImportSub(this)"></label>
+    <button onclick="enNeed(ckScenes)">Detect scenes</button>
+    <button onclick="enNeed(ckProbe)">File info</button>
+    <button onclick="enNeed(()=>edOpen(ckName()))">Open in editor</button>
+  </div>
+  <p id="ckInfo" class="foot"></p>
+  </details>
+</section>
+<section class="panel section montage-panel" aria-labelledby="mtTitle">
+  <div><h3 id="mtTitle">Gameplay Montage</h3><p class="foot">Scan a match, review the suggested moments, then export one vertical video.</p></div>
+  <div class="en-row">
+    <label>Length limit <select id="mtTarget" aria-label="Length limit"><option value="15">15s</option><option value="30">30s</option><option value="45" selected>45s</option><option value="60">60s</option></select></label>
+    <button class="primary" onclick="enNeed(mtScan)">Find gameplay moments</button>
+    <button onclick="enNeed(mtAdd)">Add moment</button>
+  </div>
+  <p id="mtSummary" class="foot">Choose a video above to begin.</p>
+  <div id="mtMoments"></div>
+  <div class="en-row">
+    <label>Layout <select id="mtLayout" aria-label="Layout" onchange="mtUpdate()"><option value="fit">Fit full gameplay</option><option value="stacked">Facecam above gameplay</option></select></label>
+    <label><input type="checkbox" id="mtCaptions" checked> Use this video's transcript</label>
+  </div>
+  <div id="mtFacecam" hidden>
+    <p class="foot">Enter the bounds of the facecam already in your recording. Use percentages of the source frame, measured from its top-left corner.</p>
+    <div class="en-row">
+      <label>Left % <input type="number" id="mtX" value="0" min="0" max="90"></label>
+      <label>Top % <input type="number" id="mtY" value="0" min="0" max="90"></label>
+      <label>Width % <input type="number" id="mtW" value="25" min="5" max="100"></label>
+      <label>Height % <input type="number" id="mtH" value="30" min="5" max="100"></label>
+      <label>Gameplay crop <select id="mtFocus" aria-label="Gameplay crop"><option value="50">Centre</option><option value="0">Left</option><option value="100">Right</option></select></label>
+    </div>
+  </div>
+  <div class="en-row">
+    <button id="mtPreview" onclick="enNeed(()=>mtRender('montage_preview'))" disabled>Preview montage</button>
+    <button id="mtExport" class="primary" onclick="enNeed(()=>mtRender('montage_render'))" disabled>Export vertical MP4</button>
+  </div>
+  <video id="mtVideo" controls playsinline hidden aria-label="Montage preview"></video>
+  <div id="mtOutput" class="en-output"></div>
+</section>
+<section class="panel section"><h3>Transcript (editable)</h3><p class="foot" id="ckTrNote">No transcript yet.</p><div id="ckSegs"></div><div class="en-row"><button onclick="ckExportSubs('srt')">Download SRT</button><button onclick="ckExportSubs('vtt')">Download VTT</button></div></section>
+<section class="panel section"><div class="panelhead"><h3>Highlights</h3><div class="en-row"><label>Clips <input id="ckCount" type="number" value="5" min="1" max="20" style="width:60px"></label><label>Min s <input id="ckMin" type="number" min="1" value="20" style="width:60px"></label><label>Max s <input id="ckMax" type="number" min="1" value="60" style="width:60px"></label><button class="primary" onclick="enNeed(ckHighlights)">Find highlights</button><button onclick="enNeed(ckBatch)">Render all selected</button></div></div><div class="foot">Scores are <b>estimated editorial scores</b> from transparent heuristics — not a prediction of views or virality.</div><div id="ckClips"></div></section>
+<section class="panel section"><h3>Preview / output</h3><video id="ckVideo" controls playsinline hidden></video><div id="ckOut" class="foot"></div></section>
+</div>
+<div id="panel-factory" class="phase-panel en-panel" role="tabpanel" aria-labelledby="nav-factory" hidden>
+<section class="panel section"><div class="panelhead"><div><div class="sub">Phase 8B · Marketing content</div><h2>Content Factory</h2><p class="foot">Generated by your local Ollama model. Paid Claude/Gemini APIs are never called from here. Only facts you provide are used — prices, discounts and reviews are never invented.</p></div></div>
+<div class="en-grid"><div><label>Mode <select id="cfMode"><option>affiliate</option><option>organic</option><option>business</option><option>storytelling</option></select></label> <label>Language <select id="cfLang"><option value="ms">Bahasa Melayu</option><option value="en">English</option><option value="id">Bahasa Indonesia</option></select></label> <label>Framework <select id="cfFw"><option>PAS</option><option>AIDA</option><option value="story">Storytelling</option><option value="curiosity">Curiosity gap</option></select></label> <label>Hooks <input id="cfHooks" type="number" value="3" min="1" max="8" style="width:60px"></label>
+<div class="en-row">Platforms: <label><input type="checkbox" class="cfPlat" value="tiktok" checked> TikTok</label><label><input type="checkbox" class="cfPlat" value="reels"> Reels</label><label><input type="checkbox" class="cfPlat" value="shorts"> Shorts</label><label><input type="checkbox" class="cfPlat" value="threads" checked> Threads</label><label><input type="checkbox" class="cfPlat" value="facebook"> Facebook</label></div>
+<label>Topic / angle<textarea id="cfTopic" placeholder="What is this content about?"></textarea></label></div>
+<div><label>Product link <input id="cfUrl" size="34" placeholder="https://…"></label> <button onclick="enNeed(cfExtract)">Extract info</button><div id="cfExMsg" class="foot"></div>
+<div class="en-row"><label>Name <input id="cfName"></label><label>Price (only if real) <input id="cfPrice" placeholder="leave blank if unknown"></label></div><label>Features (one per line, real only)<textarea id="cfFeat"></textarea></label>
+<div class="en-row"><label>Brand voice <select id="cfVoiceSel" onchange="cfVoiceLoad()"></select></label><button onclick="cfVoiceSave()">Save profile</button></div><label>Voice description (tone, words to use/avoid)<textarea id="cfVoice"></textarea></label></div></div>
+<div class="en-row"><button class="primary" onclick="enNeed(cfGenerate)">Generate (batch, all selected platforms)</button><span id="cfMsg" class="foot"></span></div></section>
+<section class="panel section"><h3>Results</h3><div id="cfOut" class="foot">Nothing generated yet.</div></section>
+</div>
+<div id="panel-editor" class="phase-panel en-panel" role="tabpanel" aria-labelledby="nav-editor" hidden>
+<section class="panel section">
+  <div class="panelhead"><div><h2>Video Editor</h2><p class="foot">Trim your source, preview the edit, then export MP4.</p></div></div>
+  <div class="en-row editor-source">
+      <label>Source video <select class="editor-file" id="edFile" onchange="edPick()"></select></label>
+      <label>Add media <input type="file" accept="video/*,.mkv,.avi" onchange="videoUpload(this,'editor')"></label>
+      <p id="edSourceInfo" class="foot"></p>
+  </div>
+  <div class="editor-grid">
+    <div class="editor-preview">
+      <div class="en-row">
+        <button id="edSourceBtn" onclick="enNeed(edPlaySource)">Show source</button>
+        <button id="edResultBtn" onclick="edShowResult()" hidden>Show last output</button>
+      </div>
+      <div class="ed-empty" id="edEmpty">Choose a video to start editing.</div>
+      <p id="edViewLabel" class="foot" hidden></p>
+      <video id="edSourceVideo" controls playsinline hidden aria-label="Source video"></video>
+      <video id="edVideo" controls playsinline hidden aria-label="Output video"></video>
+      <div id="edOut" class="en-output"></div>
+    </div>
+    <div class="editor-controls">
+      <div class="editor-trim">
+        <label>Start (s) <input id="edStart" type="number" value="0" min="0" step="0.001"></label>
+        <label>End (s) <input id="edEnd" type="number" min="0" step="0.001" placeholder="Full length"></label>
+      </div>
+      <div class="en-row"><button onclick="enNeed(()=>edSetTrim('edStart'))">Set start at playhead</button><button onclick="enNeed(()=>edSetTrim('edEnd'))">Set end at playhead</button></div>
+      <label>Aspect ratio <select id="edFmt"><option value="portrait">9:16 · Vertical</option><option value="landscape">16:9 · Widescreen</option><option value="square">1:1 · Square</option></select></label>
+      <div class="en-row"><button onclick="enNeed(()=>edRun('preview'))">Preview</button><button class="primary" onclick="enNeed(()=>edRun('render'))">Export MP4</button></div>
+      <details><summary>Captions, crop and audio</summary>
+        <p id="edCaptionInfo" class="foot"></p>
+        <div class="en-row"><button onclick="enNeed(()=>ckOpen(edName()))">Open transcript</button></div>
+        <label class="en-check"><input type="checkbox" id="edCap" checked> Animated captions</label>
+        <label>Highlight keywords <input id="edKw" placeholder="Comma-separated words"></label>
+        <label>Crop <select id="edRef"><option value="center">Centre</option><option value="face">Follow faces</option></select></label>
+        <label class="en-check"><input type="checkbox" id="edSil"> Remove silence</label>
+        <label class="en-check"><input type="checkbox" id="edAud" checked> Reduce noise and normalise volume</label>
+      </details>
+      <details><summary>B-roll</summary>
+        <p class="foot">Use times within the edited clip, after silence removal.</p>
+        <div id="edBroll"></div><button onclick="enNeed(edAddBroll)">Add overlay</button>
+      </details>
+    </div>
+  </div>
+</section>
+<details class="panel"><summary>Video tools &amp; services</summary><div id="edStack"></div><button onclick="switchTab('video')">Open Video Studio</button></details>
+</div>
+<div id="panel-library" class="phase-panel en-panel" role="tabpanel" aria-labelledby="nav-library" hidden>
+<section class="panel section"><div class="panelhead"><div><div class="sub">Local files</div><h2>Media Library</h2><p class="foot" id="lbPath">Files stay on your computer.</p></div><button onclick="enNeed(lbRefresh)">Refresh</button></div>
+<div class="en-row"><label>Upload <input type="file" id="lbUp" onchange="videoUpload(this,'library')"></label><label>or import by path <input id="lbPathIn" size="36" placeholder="C:\Videos\interview.mp4"></label><button onclick="enNeed(lbImport)">Import</button></div>
+<h3>Media</h3><div id="lbMedia"></div><h3>Outputs</h3><div id="lbOut"></div><video id="lbVideo" controls playsinline hidden></video></section></div>
+<div id="panel-calendar" class="phase-panel en-panel" role="tabpanel" aria-labelledby="nav-calendar" hidden>
+<section class="panel section"><div class="panelhead"><div><div class="sub">Phase 9 · Distribution</div><h2>Publishing Calendar</h2><p class="foot">Posts stay drafts until you approve each one, then type PUBLISH to send. Sent via your own Zernio key held by the local engine. Duplicates are blocked and retries reuse one idempotency key.</p></div><button onclick="enNeed(pcRefresh)">Refresh</button></div>
+<div id="pcAcc" class="foot"></div>
+<div class="en-row"><label>Platform <select id="pcPlat"><option>threads</option><option>tiktok</option><option>instagram</option><option>youtube</option><option>facebook</option></select></label><label>Account <select id="pcAccSel"></select></label><label>When (blank = immediately on publish) <input id="pcWhen" type="datetime-local"></label><label>Media URL (public, if any) <input id="pcMedia" size="26"></label></div>
+<textarea id="pcText" placeholder="Post text (include your affiliate disclosure if applicable)"></textarea><div class="en-row"><button class="primary" onclick="enNeed(pcCreate)">Save as draft</button><span id="pcMsg" class="foot"></span></div></section>
+<section class="panel section"><h3>Calendar</h3><div id="pcList" class="foot">No posts.</div></section></div>
