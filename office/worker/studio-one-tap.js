@@ -1,7 +1,7 @@
 let otBusy=false,otUrl="",otCache=null;
 function otStatus(message){const e=$("otStatus");if(e)e.textContent=message;}
 function otLocks(busy){
- for(const id of ["otGenerate","otFromResult","otSkipReference","otFile","yrAnalyze","aeQuick","otTopic","otLanguage","otMotion","otReferenceNotes","otConsent","otVoiceSource","otVoiceFiles","otRenderer","otToolkitCheck"]){const e=$(id);if(e)e.disabled=busy;}
+ for(const id of ["otGenerate","otFromResult","otSkipReference","otFile","yrAnalyze","aeQuick","otTopic","otLanguage","otMotion","otReferenceNotes","otConsent","otVoiceSource","otVoiceFiles","otRenderer","otToolkitCheck","leMake","leCheck"]){const e=$(id);if(e)e.disabled=busy;}
 }
 function otScroll(id){$(id)?.scrollIntoView?.({block:"nearest"});}
 function otCheck(mode,evidence){

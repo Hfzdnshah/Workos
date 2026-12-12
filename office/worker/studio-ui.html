@@ -210,6 +210,12 @@ Review and render</textarea><label for="videoCta">Call to action</label><input i
         <label class="yr-consent"><input type="checkbox" id="brConsent">Use my connected Gemini key with billing off. Send my prompt for the storyboard and use Gemini for narration only if selected.</label>
         <p class="studio-muted">One storyboard request. Gemini voice makes one request per scene; Windows voice is local. A mechanical-watch prompt in Default 2.5D uses the ready-made offline cutaway. Office renders original 2.5D art, not photorealistic video. Keep this tab visible until export finishes.</p>
         <div class="studio-actions"><button type="button" onclick="switchTab('phase4',true)">Gemini connection</button></div>
+        <div id="leBox" class="vg-local-engine">
+          <h4>Local engine (free)</h4>
+          <p class="studio-muted">Optional. Renders this storyboard on your own PC through the loopback engine at 127.0.0.1:8766. No paid API for rendering, nothing is posted. Only one job is submitted; if it is slow, use Check local result instead of pressing again.</p>
+          <div class="studio-actions"><button type="button" class="primary" id="leMake" onclick="leRun()">Make with Local Engine</button><button type="button" id="leCheck" onclick="leCheck()">Check local result</button><button type="button" id="leCancel" onclick="leCancel()" disabled>Cancel</button></div>
+          <p class="studio-muted" id="leStatus" role="status" hidden></p>
+        </div>
       </div>
       <p class="studio-muted" id="brPresetHelp">Five ready-made stories with built-in English narration. Malay uses Windows voice on a connected PC. Presets make no Gemini requests. Keep this tab visible during MP4 export.</p>
     </div>

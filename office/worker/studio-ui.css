@@ -232,3 +232,7 @@ body:is([data-tab="faceless"],[data-tab="video-generation"],[data-tab="clipper"]
 .vg-options select{display:block;margin-top:5px}
 @media(max-width:850px){.vg-workspace{grid-template-columns:1fr}}
 @media(max-width:430px){.vg-options{grid-template-columns:1fr;gap:0}}
+.vg-local-engine{margin-top:14px;padding:12px;border:1px solid var(--line,#ffffff26);border-radius:12px;min-width:0}
+.vg-local-engine h4{margin:0 0 6px}
+.vg-local-engine .studio-actions button{flex:1 1 150px;min-width:0;min-height:44px}
+.vg-local-engine #leStatus{overflow-wrap:anywhere}
