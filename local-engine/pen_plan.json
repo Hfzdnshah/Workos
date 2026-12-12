@@ -1,0 +1,6 @@
+{"title":"How a retractable pen clicks","scenes":[
+{"subject":"The click","action":"button pressed, tip emerges","assets":[{"name":"casing","motion":"static"},{"name":"button plunger","motion":"press"},{"name":"tip nib","motion":"slide"}],"camera":"push_in","line":"Every time you click a pen, a tiny machine wakes up inside it."},
+{"subject":"The spring","action":"spring compresses and releases","assets":[{"name":"casing"},{"name":"spring","motion":"press"},{"name":"refill rod","motion":"slide"}],"camera":"pan","line":"A spring sits around the refill, ready to push the ink tip back inside."},
+{"subject":"The ratchet","action":"cam gears rotate to lock","assets":[{"name":"ratchet gear","motion":"spin"},{"name":"cam gear","motion":"spin"},{"name":"button plunger","motion":"press"}],"camera":"orbit","line":"Each press turns a ratchet cam by one notch, locking the tip out or letting it return."},
+{"subject":"Click again","action":"tip retracts","assets":[{"name":"casing"},{"name":"spring","motion":"press"},{"name":"tip nib","motion":"slide"}],"camera":"pull_out","line":"Click again and the cam releases, the spring wins, and the tip slides home."}
+]}
