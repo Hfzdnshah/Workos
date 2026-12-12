@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lemon Slice Challenge</title>
+<style>
+:root{color-scheme:dark;--base:#172119;--card:#242f24;--ink:#fff9e5;--muted:#c7d3bc;--line:#4d6050;--acid:#f5e963}*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}main{max-width:1060px;margin:auto;padding:clamp(12px,4vw,35px)}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header{border-bottom:1px solid var(--line);padding-bottom:12px}
+a{color:#c3f1a1}button{font:inherit;font-weight:750;min-height:44px;padding:8px 14px;cursor:pointer;color:inherit;background:#354736;border:1px solid #61765f;border-radius:10px}button:focus-visible,a:focus-visible{outline:3px solid #a7ed94;outline-offset:3px}button:hover:not(:disabled){filter:brightness(1.17)}button:disabled{opacity:.55}
+h1{font-size:clamp(2.55rem,8vw,5.5rem);line-height:.94;letter-spacing:-.07em;margin:.05em 0 .08em}h2{margin:0;font-size:1.1rem}.kicker{color:var(--acid);letter-spacing:.14em;text-transform:uppercase;font-size:.78rem;font-weight:800;margin:0}.hero{margin:20px 0}.hero p,p{color:var(--muted);margin:.25em 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,265px);gap:12px;align-items:start}.card{padding:clamp(12px,2vw,18px);border:1px solid var(--line);border-radius:16px;background:var(--card)}.stack{display:grid;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.stats div{border-top:1px solid #6c805f;padding:4px}.stats span{display:block;font-size:.82rem;color:var(--muted)}.stats b{font-size:1.32rem;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:auto;max-height:350px;object-fit:contain;display:block;background:#203e2f;border:1px solid #79926b;border-radius:13px}
+.actions{margin-top:10px}.actions .primary{flex:1;min-height:50px;background:var(--acid);border-color:var(--acid);color:#22260f}.desc{min-height:1.5em}.small{font-size:.86rem}
+#break{margin-top:10px;padding:9px 12px;border-left:2px solid var(--acid);background:#1b271e;border-radius:5px}
+meter{width:100%;height:16px}ol{padding-left:20px;margin:5px 0}li{padding:2px 0}[hidden]{display:none!important}
+@media(max-width:720px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style><main>
+<header><a id="home" href="/">AI Command Office</a><button id="sound" type="button" aria-pressed="true">Sound on</button></header>
+<div class="hero"><div class="kicker">Pocket Arcade · 01</div><h1>Lemon Slice</h1><p>Time the white marker. Chain clean cuts through three faster rounds.</p></div>
+<div class="grid"><section class="card" aria-label="Lemon Slice game">
+<div class="stats"><div><span>Round</span><b id="round">1 / 3</b></div><div><span>Score</span><b id="score">0</b></div><div><span>Attempts</span><b id="attempt">0 / 10</b></div></div>
+<canvas id="canvas" width="640" height="330" role="img" aria-label="An illustrated lemon above a marker and highlighted timing zone"></canvas>
+<div class="row actions"><button class="primary" id="action" type="button">Start challenge</button><button id="pause" type="button" disabled>Pause</button></div>
+<p class="desc" id="status" role="status">Tap the button or press Space to cut once a round starts.</p>
+<div id="break" hidden><strong id="recap"></strong><p class="small">Sponsor slot preview · No ads or tracking</p></div>
+</section><aside class="stack">
+<section class="card"><div class="kicker">Lifetime score</div><h2>Road to 1,000 cuts</h2><meter id="meter" min="0" max="1000" value="0" aria-label="Clean cuts toward one thousand"></meter><p id="life">0 / 1,000 clean cuts</p></section>
+<section class="card"><div class="kicker">High scores</div><h2>Local leaderboard</h2><ol id="scores"></ol><p id="empty">Finish a run to set a score.</p><p class="small">Scores stay in this browser.</p></section>
+</aside></div><p id="offline"><a href="/cut-challenge/download">Download playable HTML</a> · Play offline without an API.</p></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), g=$("canvas").getContext("2d"), key="office-lemon-slice-v1";
+const s={mode:"idle",round:1,attempt:0,score:0,combo:0,hits:0,roundHits:0,start:0,pos:.12,flash:0,hit:false,slice:.5};
+let store={cuts:0,scores:[]}, frame=0,sound=true,audio,noise;
+try{const d=JSON.parse(localStorage.getItem(key));if(d&&Number.isSafeInteger(d.cuts)&&d.cuts>=0&&Array.isArray(d.scores)){store={cuts:d.cuts,scores:d.scores.filter(x=>x&&Number.isSafeInteger(x.score)&&x.score>=0&&Number.isSafeInteger(x.hits)&&x.hits>=0).slice(0,8)};}}catch{}
+if(location.protocol==="file:"){$("home").hidden=true;$("offline").hidden=true;}
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function save(){try{localStorage.setItem(key,JSON.stringify(store))}catch{}}
+function scores(){
+ $("scores").replaceChildren(...store.scores.map(x=>{const li=document.createElement("li");li.textContent=x.score.toLocaleString()+" pts · "+x.hits+" clean";return li;}));
+ $("empty").hidden=store.scores.length>0;$("meter").value=Math.min(1000,store.cuts);
+ $("life").textContent=store.cuts.toLocaleString()+" / 1,000 clean cuts"+(store.cuts>=1000?" · Goal reached!":"");
+}
+function circle(x,y,r,fill){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=fill;g.fill()}
+function box(x,y,w,h,r,fill){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill()}
+function target(){return .5+Math.sin(s.attempt*1.7+s.round)*(s.round-1)*.105}
+function tolerance(){return .138-(s.round-1)*.024}
+function marker(t){const p=((t-s.start)%[1800,1440,1120][s.round-1])/[1800,1440,1120][s.round-1];return p<.5?p*2:2-p*2;}
+function lemon(){
+ circle(0,7,96,"#12251a");circle(0,0,94,"#e1ad39");circle(0,0,87,"#fff080");
+ for(let j=0;j<10;j++){const a=j*Math.PI/5;g.beginPath();g.moveTo(0,0);g.arc(0,0,77,a+.06,a+.57);g.closePath();g.fillStyle=j%2?"#f8bd3e":"#ffd84b";g.fill();circle(43*Math.cos(a+.27),43*Math.sin(a+.27),3,"#ffeab1")}
+ circle(0,0,10,"#fff9c4");
+}
+function paint(t){
+ g.fillStyle="#244334";g.fillRect(0,0,640,330);
+ for(let x=15;x<640;x+=24)for(let y=13;y<330;y+=24)circle(x,y,1.4,"#537761");
+ g.save();g.translate(320,130);g.rotate(-.19);
+ if(!reduce&&s.hit&&t<s.flash){
+  const d=(1-(s.flash-t)/440)*25,cut=(s.slice-.5)*132;
+  for(const side of [-1,1]){g.save();g.translate(d*side,0);g.beginPath();g.rect(side<0?-160:cut,-160,side<0?160+cut:160-cut,320);g.clip();lemon();g.restore();}
+ }else lemon();
+ g.restore();
+ box(105,242,430,66,17,"#173126");box(122,271,396,15,7,"#758d70");
+ box(122+396*(target()-tolerance()),267,792*tolerance(),23,7,"#f0ec71");
+ box(118+s.pos*396,260,8,37,4,"#fff");
+}
+function draw(t){frame=0;if(s.mode==="active")s.pos=marker(t);paint(t);if(s.mode==="active"||t<s.flash)frame=requestAnimationFrame(draw);}
+function schedule(){if(frame)cancelAnimationFrame(frame);frame=requestAnimationFrame(draw);}
+function sync(){
+ $("round").textContent=s.round+" / 3";$("score").textContent=s.score;$("attempt").textContent=s.attempt+" / 10";
+ $("action").textContent=({idle:"Start challenge",active:"Slice · Space",paused:"Resume round",between:"Next round",done:"Play again"})[s.mode];
+ $("pause").disabled=s.mode!=="active";$("break").hidden=s.mode!=="between";
+}
+function wakeAudio(){if(!sound)return;try{
+ const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+ if(!audio){audio=new C();noise=audio.createBuffer(1,Math.floor(audio.sampleRate*.105),audio.sampleRate);const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;}
+ if(audio.state==="suspended")audio.resume().catch(()=>{});
+}catch{}}
+function play(hit){if(!sound||audio?.state!=="running")return;const t=audio.currentTime,n=audio.createBufferSource(),f=audio.createBiquadFilter(),v=audio.createGain();n.buffer=noise;f.type="bandpass";f.frequency.value=hit?1650:530;v.gain.setValueAtTime(.001,t);v.gain.linearRampToValueAtTime(hit?.29:.19,t+.015);v.gain.exponentialRampToValueAtTime(.001,t+.10);n.connect(f);f.connect(v);v.connect(audio.destination);n.start();}
+function begin(t){
+ if(s.mode==="idle"||s.mode==="done")Object.assign(s,{round:1,attempt:0,score:0,combo:0,hits:0,roundHits:0});
+ else if(s.mode==="between"){s.round++;s.attempt=0;s.roundHits=0;s.combo=0;}
+ s.mode="active";s.start=t-60;s.flash=0;$("status").textContent="Slice when the marker enters the bright zone.";sync();schedule();
+}
+function cut(t){
+ if(s.mode!=="active")return;
+ const pos=marker(t),delta=Math.abs(pos-target()),good=delta<=tolerance();
+ s.attempt++;s.pos=pos;s.slice=pos;s.hit=good;s.flash=t+440;
+ if(good){s.hits++;s.roundHits++;s.combo++;s.score+=(delta<tolerance()*.37?100:65)+Math.min(10,s.combo-1)*10;store.cuts++;save();scores();$("status").textContent="Clean cut · streak ×"+s.combo;}
+ else{s.combo=0;$("status").textContent="Missed the zone. Try the next cut.";}
+ play(good);
+ if(s.attempt===10){
+  if(s.round===3){s.mode="done";store.scores.push({score:s.score,hits:s.hits});store.scores.sort((a,b)=>b.score-a.score||b.hits-a.hits);store.scores=store.scores.slice(0,8);save();scores();$("status").textContent="Run complete: "+s.score+" points · "+s.hits+" clean cuts.";}
+  else{s.mode="between";$("recap").textContent=s.roundHits+" clean cuts in Round "+s.round;$("status").textContent="Round complete. Start the next one when ready.";}
+ }
+ sync();schedule();
+}
+function press(){wakeAudio();const t=performance.now();s.mode==="active"?cut(t):begin(t);}
+function pause(){if(s.mode!=="active")return;s.mode="paused";s.flash=0;$("status").textContent="Paused.";sync();schedule();}
+$("action").addEventListener("click",press);$("pause").addEventListener("click",pause);
+$("sound").addEventListener("click",()=>{sound=!sound;$("sound").textContent=sound?"Sound on":"Sound off";$("sound").setAttribute("aria-pressed",String(sound));if(sound)wakeAudio();});
+document.addEventListener("keydown",e=>{if(e.code==="Escape")pause();if(e.code==="Space"&&!e.repeat&&!e.target.closest?.("button,a,input,textarea,select")){e.preventDefault();press();}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
+scores();sync();paint(performance.now());
+</script></html>

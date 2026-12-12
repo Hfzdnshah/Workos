@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import worker from "../dist/server/index.js";
+const origin="https://office.test";
+const get=(path)=>worker.fetch(new Request(origin+path),{});
+const redirect=await get("/clipper");
+assert.equal(redirect.status,308);
+assert.equal(redirect.headers.get("location"),origin+"/clipper/");
+const r=await get("/clipper/");
+assert.equal(r.status,200);
+assert.equal(r.headers.get("cache-control"),"private, no-store");
+const html=await r.text();
+assert.match(html,/<html lang="en"/);
+assert.match(html,/<title>MLBB Clipper<\/title>/);
+assert.match(html,/apple-touch-icon.+icon-180\.png/);
+for(const id of ["ckCloudForm","ckCloudResults","ckSelectionDownload","ckDeleteDialog","ckClipCam","ckDriveBrowse"])
+    assert.match(html,new RegExp('id="'+id+'"'));
+assert.match(html,/Upload a video or paste a Drive link\. Tap Results to check your jobs\./);
+assert.match(html,/<label>Upload a video <input name="file" type="file"/);
+assert.match(html,/<label>Or paste a Drive file or folder link <input/);
+assert.doesNotMatch(html,/Start with a YouTube link|mobileYouTube|youtube-nocookie|<iframe|Direct YouTube import is paused because the runner/);
+assert.match(html,/Fast Preview/);
+assert.match(html,/function ckCloudEditor/);
+assert.match(html,/function ckCloudSendHD/);
+assert.doesNotMatch(html,/<option value="open_world/);
+assert.doesNotMatch(html,/nav-phase1|panel-faceless|Local Clipper · Windows|function enNeed/);
+const inline=html.match(/<script>([\s\S]+)<\/script>/)[1];
+new vm.Script(inline);
+const manifest=await(await get("/clipper/manifest.webmanifest")).json();
+assert.deepEqual([manifest.name,manifest.display,manifest.start_url,manifest.scope],["MLBB Clipper","standalone","/clipper/","/clipper/"]);
+for(const n of [180,192,512]) {
+    const icon=await get("/clipper/icon-"+n+".png");
+    assert.equal(icon.headers.get("content-type"),"image/png");
+    const v=Buffer.from(await icon.arrayBuffer());
+    assert.equal(v.readUInt32BE(16),n); assert.equal(v.readUInt32BE(20),n);
+}
+assert.equal((await get("/api/cloud-clips/jobs")).status,401,"Same authentication boundary");
+const office=await(await get("/")).text();
+assert.match(office,/id="nav-phase1"/);
+assert.match(office,/Direct YouTube import is paused/);
+assert.match(office,/<option value="open_world"/);
+console.log("PASS: dedicated iPhone route, independent app identity, shared cloud features and authentication, unchanged desktop Office.");

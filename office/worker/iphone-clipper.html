@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#09111c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MLBB Clipper">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="/clipper/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/clipper/icon-180.png">
+  <link rel="icon" href="/clipper/icon-192.png">
+  <title>MLBB Clipper</title>
+  <style>/*SHARED_CLIP_CSS*/</style>
+  <style>
+    :root{color-scheme:dark;--bg:#09111c;--panel:#101c2b;--line:#2a3c50;--text:#eff6ff;--muted:#a8bacd;--accent:#76f1cd;--yellow:#ffd27b}
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{margin:0;min-height:100dvh;background:linear-gradient(170deg,#102034 0,#09111c 460px);color:var(--text);font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    main{width:min(720px,100%);margin:auto;padding:max(20px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(92px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+    .intro{padding:14px 3px 18px;scroll-margin-top:30px}
+    .intro-mark{display:flex;gap:10px;align-items:center;color:#a8f1dd;font-size:.84rem;letter-spacing:.09em;text-transform:uppercase;font-weight:700}
+    .intro-mark img{width:32px;height:32px;border-radius:8px}
+    h1{font-size:clamp(30px,9vw,48px);line-height:1.05;margin:12px 0 8px;letter-spacing:-.035em}
+    h2,h3,p{margin:0 0 8px}
+    .intro p,.foot,small{color:var(--muted)}
+    .foot{font-size:.9rem;overflow-wrap:anywhere}
+    section.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+    .studio-card-head{display:flex;justify-content:space-between;align-items:start;gap:8px;margin:0 0 8px}
+    .studio-card-head h3{margin:0}
+    .studio-eyebrow{font-size:.75rem;letter-spacing:.08em;color:#a8f1dd;font-weight:700}
+    .studio-chip{color:#a8f1dd;font-size:.81rem;border:1px solid #3c6769;border-radius:20px;padding:4px 8px;text-align:center}
+    button,input,select{font:inherit}
+    button,.en-row>a{min-height:44px}
+    button{color:var(--text);background:#1a2b3d;border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer}
+    button.primary{background:var(--accent);color:#06221c;font-weight:750;border-color:transparent}
+    button.danger{background:#5b2735;color:#fff;border-color:#986373}
+    button:disabled{cursor:default;opacity:.6}
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    a{color:var(--accent);overflow-wrap:anywhere}
+    details{border-top:1px solid var(--line);padding-top:8px;margin:8px 0}
+    summary{min-height:44px;align-content:center;font-weight:650}
+    #panel-clipper .ck-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px;margin:12px 0 16px}
+    #panel-clipper .ck-controls label{font-size:.93rem;min-width:0;font-weight:600}
+    #panel-clipper .ck-controls input:not([type="checkbox"]),#panel-clipper .ck-controls select{width:100%;min-width:0;min-height:44px;font-size:16px}
+    #panel-clipper .ck-controls label:has(input[type="checkbox"]){display:flex;min-height:44px;align-items:center}
+    .ck-controls input[type="checkbox"],.ck-clip-check input{min-width:20px;width:20px;height:20px;accent-color:var(--accent)}
+    #ckCloudForm label:has(input[type="file"]),#ckCloudForm label:has(input[type="url"]),#ckCloudForm label:has(input[type="checkbox"]),#ckDriveBrowse,.cloud-action{grid-column:1/-1}
+    .cloud-action,.actions{display:flex;gap:8px;flex-wrap:wrap}
+    .cloud-action button.primary{flex:1 1 136px}
+    #ckCloudResults{scroll-margin-top:22px}
+    #ckCloudResults .en-clip{min-width:0}
+    #ckCloudResults .ck-job-head{gap:6px}
+    #ckCloudResults .ck-clip-item{padding:6px 4px}
+    #ckCloudResults .ck-clip-item button{min-height:44px}
+    #ckCloudForm{scroll-margin-top:20px}
+    .mobile-nav{position:fixed;z-index:10;bottom:0;left:0;right:0;display:flex;gap:8px;justify-content:center;background:#0b1723f5;border-top:1px solid var(--line);padding:8px max(12px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+    .mobile-nav button{flex:1;max-width:240px}
+    dialog{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+    dialog::backdrop{background:#03070dc9}
+    @media(max-width:360px){#panel-clipper .ck-controls{grid-template-columns:minmax(0,1fr)}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <main id="panel-clipper" class="en-panel">
+    <header class="intro" id="mobile-create">
+      <div class="intro-mark"><img src="/clipper/icon-192.png" alt="">Private creator tool</div>
+      <h1>MLBB Clipper</h1>
+      <p>Turn long gameplay recordings into short vertical clips. Create, preview, and export from your iPhone.</p>
+    </header>
+    <!--CLOUD_CLIP_PANEL-->
+  </main>
+  <nav class="mobile-nav" aria-label="Clipper shortcuts">
+    <button type="button" class="primary" onclick="mobileCreate()">Create</button>
+    <button type="button" onclick="mobileResults()">Results</button>
+  </nav>
+  <script>
+    const $ = id => document.getElementById(id);
+    const activeTab = "clipper";
+    const actionButton = (label,call) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.addEventListener("click",call);
+        return button;
+    };
+    /*CLOUD_CLIP_SCRIPT*/
+    function mobileCreate() { $("mobile-create").scrollIntoView({block:"start"}); }
+    async function mobileResults() {
+        if ($("ckCloudReady").hidden) {
+            $("ckCloudConnect").open = true;
+            $("ckCloudConnect").scrollIntoView({block:"start"});
+            return;
+        }
+        ckCloudSetResults(true);
+        $("ckCloudResults").scrollIntoView({block:"start"});
+        await ckCloudRefresh();
+    }
+    ckCloudRefresh();
+  </script>
+</body>
+</html>

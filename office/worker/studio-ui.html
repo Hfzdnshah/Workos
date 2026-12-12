@@ -1,0 +1,279 @@
+<section id="panel-faceless" class="phase-panel" role="tabpanel" aria-labelledby="nav-faceless" hidden>
+  <div class="studio-hero fc-hero">
+    <div><div class="studio-eyebrow">CREATE / 01</div><h2>Faceless Studio</h2><p>Create original faceless videos. Draft the script, visuals, and three platform captions in one place, then post them yourself.</p></div>
+    <div class="studio-tags"><span>YouTube Shorts</span><span>TikTok</span><span>Instagram Reels</span><a class="studio-arcade" href="/cut-challenge/" target="_blank" rel="noopener">Play Lemon Slice</a></div>
+  </div>
+  <nav class="fc-steps" aria-label="Faceless Studio steps">
+    <button id="fcNavDraft" type="button" aria-controls="fcStepDraft" aria-current="step" onclick="fcShowStage('Draft',true)"><span>01</span> Draft</button>
+    <button id="fcNavVideo" type="button" aria-controls="fcStepVideo" onclick="fcShowStage('Video',true)"><span>02</span> Video Studio</button>
+    <button id="fcNavPublish" type="button" aria-controls="fcStepPublish" onclick="fcShowStage('Publish',true)"><span>03</span> Captions</button>
+  </nav>
+  <section class="fc-stage" id="fcStepDraft" aria-labelledby="fcHeadingDraft">
+  <section class="fc-random" aria-labelledby="fcRandomTitle">
+    <div class="fc-idea-bar">
+      <div class="fc-idea-intro"><h3 id="fcRandomTitle">Idea picker</h3><p>Get three starting points for your next video. Your draft stays unchanged.</p></div>
+      <div class="fc-idea-controls">
+        <div><label for="fcIdeaLanguage">AI language</label><select id="fcIdeaLanguage"><option value="ms">Malay</option><option value="en">English</option></select></div>
+        <button type="button" id="fcRandomButton" onclick="fcGenerateIdeas()">Generate random ideas</button>
+      </div>
+    </div>
+    <p id="fcIdeaStatus" class="studio-muted" role="status"></p>
+    <div id="fcIdeaChoices" aria-label="Generated idea choices"></div>
+    <details class="fc-disclosure"><summary>AI usage &amp; privacy</summary><p>Uses your connected Gemini key only when you press Generate. Use a free-tier project without billing. The idea picker never sends your draft. There is a 12-second gap between idea and production requests. Gemini’s own quota still applies.</p></details>
+  </section>
+  <div class="studio-grid">
+    <form id="fcDraft" class="studio-card fc-form" onsubmit="event.preventDefault(); fcBuild()">
+      <div class="studio-card-head"><div><div class="studio-eyebrow">01 / DRAFT</div><h3 id="fcHeadingDraft" tabindex="-1">Idea &amp; script</h3></div><div class="studio-actions"><button type="button" onclick="fcSample()">Use example</button><button type="button" onclick="fcReset()">New draft</button></div></div>
+      <label for="fcTopic">Working title</label><input id="fcTopic" maxlength="90" placeholder="Example: 3 things to check before buying a viral product" required>
+      <div class="fc-pair"><div><label for="fcFormat">Format</label><select id="fcFormat"><option value="rank">Ranking / checklist</option><option value="explain">Explainer</option><option value="story">Short story</option></select></div>
+      <div><label for="fcSeconds">Target length</label><select id="fcSeconds"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="65">65 seconds</option></select></div></div>
+      <label for="fcHook">Hook</label><input id="fcHook" maxlength="95" placeholder="An opening line that makes people stop scrolling" required>
+      <label for="fcScenes">Key scenes</label><textarea id="fcScenes" rows="4" maxlength="500" placeholder="One scene per line. Add 2–5 points." required></textarea>
+      <label for="fcVoice">Narration script (optional)</label><textarea id="fcVoice" rows="3" maxlength="1800" placeholder="Write what you want to say. This does not generate a voiceover automatically."></textarea>
+      <label for="fcCta">Closing line</label><input id="fcCta" maxlength="65" placeholder="Example: Save this checklist for later">
+      <div class="studio-actions"><button type="submit" class="primary">Prepare posting kit</button><button type="button" onclick="fcOpenRenderer()">Open in Video Studio</button></div>
+      <p class="studio-muted" id="fcStatus" role="status">Draft saved in this browser.</p>
+    </form>
+    <div class="studio-out">
+      <section class="studio-card" aria-labelledby="fcOutputTitle">
+        <div class="studio-card-head"><div><div class="studio-eyebrow">02 / PRODUCTION</div><h3 id="fcOutputTitle">Storyboard</h3></div><span class="studio-chip">9:16</span></div>
+        <p id="fcEmpty" class="studio-muted">Enter a hook and scenes, then select <b>Prepare posting kit</b>.</p>
+        <ol id="fcStoryboard" class="fc-storyboard" hidden></ol>
+        <div class="studio-actions"><button id="fcCopyBrief" type="button" onclick="fcCopy('brief')" disabled>Copy production brief</button></div>
+        <p class="studio-muted">Open Video Studio to animate your scenes and add voiceover.</p>
+      </section>
+      <section class="studio-card fc-pack" aria-labelledby="fcPackHeading">
+        <div class="studio-card-head"><div><div class="studio-eyebrow">PLAN → BUILD → STYLE → ANIMATE</div><h3 id="fcPackHeading">AI production pack</h3></div></div>
+        <p class="studio-muted">Start with your working title. Add an audience or verified facts if useful.</p>
+        <label for="fcPackStyle">Visual direction</label><select id="fcPackStyle"><option value="illustrated">Illustrated Explainer</option><option value="depth">Depth Explainer</option><option value="sketch">Sketchbook</option><option value="kinetic">Kinetic Type</option><option value="editorial">Editorial Cards</option><option value="launch">Launch Type</option></select>
+        <details class="fc-disclosure fc-pack-inputs"><summary>Add audience or verified facts (optional)</summary>
+          <label for="fcPackAudience">Audience (optional)</label><input id="fcPackAudience" maxlength="100" placeholder="e.g. students buying on a budget">
+          <label for="fcPackFacts">Verified facts (optional)</label><textarea id="fcPackFacts" maxlength="650" rows="2" placeholder="Only add facts you want Gemini to use"></textarea>
+        </details>
+        <div class="studio-actions"><button type="button" class="primary" id="fcPackButton" onclick="fcGeneratePack()">Generate production pack</button></div>
+        <p class="studio-muted">Uses the idea picker's language and the draft's format and length. Sends only the working title, these settings, and optional inputs to Gemini. Shares the idea picker’s 12-second pause between requests.</p>
+        <p id="fcPackStatus" class="studio-muted" role="status"></p>
+        <div id="fcPackOutput" hidden>
+          <label for="fcPackHook">Opening hook</label><select id="fcPackHook" onchange="fcPackRenderBeats()"></select>
+          <label for="fcPackTitle">Posting title</label><select id="fcPackTitle"></select>
+          <ol id="fcPackBeats" class="fc-storyboard"></ol>
+          <div class="studio-actions">
+            <button type="button" onclick="fcCopyPack(false)">Copy production brief</button>
+            <button type="button" onclick="fcCopyPack(true)">Copy voiceover script</button>
+            <button type="button" onclick="fcPackPreview()">Preview in Video Studio</button>
+          </div>
+          <p class="studio-muted">Preview imports the script. Add a recording or generate the voice in Video Studio.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+  </section>
+  <section id="fcStepVideo" class="fc-stage fc-video-stage" aria-labelledby="fcHeadingVideo" hidden>
+ <details id="aeCard" class="studio-card fc-auto-edit" ontoggle="if(this.open)aeConnection()">
+  <summary>Auto Edit an uploaded video</summary>
+  <p class="studio-muted">Get a finished 9:16 cut from an original recording. The video stays on this computer. Nothing is posted.</p>
+  <div class="ae-fields">
+   <label>Source video<input id="aeVideo" type="file" accept="video/*"></label>
+   <label>Captions file (optional)<input id="aeSub" type="file" accept=".srt,.vtt"></label>
+   <label>Target length<select id="aeLength"><option value="30">Up to 30 seconds</option><option value="45" selected>Up to 45 seconds</option><option value="60">Up to 60 seconds</option></select></label>
+   <label>Framing<select id="aeFrame"><option value="crop">Fill vertical</option><option value="fit">Keep the whole frame (browser)</option></select></label>
+   <label>Whisper caption language<select id="aeLang"><option value="ms">Malay</option><option value="id">Indonesian</option><option value="en">English</option></select></label>
+  </div>
+  <p class="studio-muted" id="aeEngineStatus">Checking the local AI engine…</p>
+  <div class="studio-actions">
+   <button class="primary" id="aeLocal" type="button" onclick="aeRun('local')" disabled>Run full AI edit</button>
+   <button id="aeQuick" type="button" onclick="aeRun('browser')">Browser Quick Edit</button>
+   <button type="button" onclick="switchTab('engine')">Connect Local AI Engine</button>
+   <button id="aeCancel" type="button" onclick="aeCancel()" hidden>Stop edit</button>
+  </div>
+  <ol class="ae-stages" aria-label="Edit stages">
+   <li id="aeInspect"><b>Inspect footage</b><span class="ae-state">Ready</span><small class="ae-detail"></small></li>
+   <li id="aeTranscribe"><b>Speech &amp; captions</b><span class="ae-state">Ready</span><small class="ae-detail"></small></li>
+   <li id="aeEdit"><b>Cut &amp; render</b><span class="ae-state">Ready</span><small class="ae-detail"></small></li>
+   <li id="aeReview"><b>Check the file</b><span class="ae-state">Ready</span><small class="ae-detail"></small></li>
+  </ol>
+  <p id="aeStatus" class="studio-muted" role="status">Waiting for a source video.</p>
+  <section id="aeResult" class="ae-result" hidden><h4>Edited video</h4><video id="aeResultVideo" controls playsinline preload="metadata"></video><a id="aeDownload">Download video</a></section>
+ </details>
+ <details id="rmLab" class="studio-card fc-reference">
+  <summary>Reference Edit Lab</summary>
+  <p class="studio-muted">Study the timing of a video you can use as a reference. Scan each decoded frame in a short window, correct the suggested cuts, and apply pacing to your own render. Local video files stay on this device.</p>
+  <p><button type="button" onclick="switchTab('video-generation',true)">Open Video Generation</button></p>
+  <h4>Local file · frame-by-frame</h4>
+  <label for="rmFile">Reference video</label><input id="rmFile" type="file" accept="video/*" onchange="rmLoad(this)">
+  <div class="studio-actions"><button type="button" class="primary" id="otFile" onclick="otEditFile()">Auto-edit this recording</button></div>
+  <p class="studio-muted">Use recordings you own or have permission to edit. An edited video appears in Auto Edit above.</p>
+  <details><summary>Advanced: scan frames and mark cuts</summary>
+  <div class="ae-fields"><label>Start time (seconds)<input id="rmFrom" type="number" min="0" step="0.1" value="0"></label><label>Scan window<select id="rmLength"><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option></select></label></div>
+  <div class="studio-actions"><button type="button" class="primary" id="rmScan" onclick="rmScan()">Scan reference frames</button></div>
+  <div id="rmResults" hidden>
+   <video id="rmVideo" controls playsinline preload="metadata" aria-label="Reference video preview"></video>
+   <p class="studio-muted">Fast motion may look like a cut. Pause the reference to check or add a cut at its current time.</p>
+   <div class="studio-actions"><button type="button" onclick="rmMark()">Mark cut at playhead</button><button type="button" id="rmApply" onclick="rmApply()" disabled>Apply reference pacing</button><button type="button" onclick="rmClear()">Reset pacing</button></div>
+   <ol id="rmCueList" class="rm-list" aria-label="Suggested cuts"></ol>
+   <label for="rmNoteText">Note for this timestamp</label><input id="rmNoteText" maxlength="180" placeholder="e.g. The title enters here; use a slower easing curve">
+   <div class="studio-actions"><button type="button" onclick="rmNote()">Add timed note</button><button type="button" onclick="rmCopy()">Copy edit brief</button></div>
+   <ol id="rmNotes" class="rm-list" aria-label="Timed review notes"></ol>
+   <textarea id="rmBrief" aria-label="Reference edit brief" rows="6" readonly hidden></textarea>
+  </div>
+  </details>
+  <p id="rmStatus" class="studio-muted" role="status">Start with a 5–15 second section of your reference.</p>
+ </details>
+ <section class="studio-card fc-render-card">
+  <div class="studio-card-head"><div><div class="studio-eyebrow">02 / RENDER</div><h3 id="fcHeadingVideo" tabindex="-1">Video Studio</h3><p class="studio-muted">Edit the opening, scenes and closing, then preview or export a vertical video with optional voiceover.</p></div><div class="studio-actions"><button type="button" class="primary" onclick="aeOpen()">Auto Edit video</button><button type="button" onclick="document.getElementById('rmLab').open=true;document.getElementById('rmFile').focus()">Reference Edit Lab</button><button type="button" onclick="shotWorkflow()">Plan &amp; review workflow</button></div></div>
+  <div class="video-grid"><div class="video-form"><div class="brief-row"><div><label for="videoMotion">Motion style</label><select id="videoMotion" onchange="videoRefresh(true)"><option value="illustrated" selected>Illustrated Explainer</option><option value="depth">Depth Explainer · moving camera</option><option value="classic">Classic</option><option value="sketch">Sketchbook</option><option value="kinetic">Kinetic Type</option><option value="editorial">Editorial Cards</option><option value="launch">Launch Type</option></select></div><div id="videoLengthControl" hidden><label for="videoMotionLength">Motion length</label><select id="videoMotionLength" onchange="videoRefresh()"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="65">65 seconds</option></select></div></div><label for="videoTitle">Hook / title (use *stars* to highlight)</label><input id="videoTitle" maxlength="100" value="Turn *one idea* into a short video" oninput="videoRefresh()"><label for="videoSteps">Scenes / steps (one per line, maximum 5)</label><textarea id="videoSteps" rows="5" maxlength="500" oninput="videoRefresh()">Choose a topic
+Write a strong hook
+Build your scenes
+Review and render</textarea><label for="videoCta">Call to action</label><input id="videoCta" maxlength="65" value="Follow for more!" oninput="videoRefresh()"><details id="videoArtSettings" class="fc-utility">
+ <summary>Shot planner &amp; visuals</summary>
+ <p class="studio-muted">Use your own or authorized images and reuse them across shots. Images stay in this tab and are cleared when you reload.</p>
+ <label for="videoShotInput">Add reference images</label><input id="videoShotInput" type="file" multiple accept="image/jpeg,image/png,image/webp" onchange="shotAdd(this)">
+ <div id="videoShotFiles" class="studio-actions"></div>
+ <div id="videoShotRows" class="fc-shot-rows"></div>
+ <div class="studio-actions"><button type="button" onclick="shotCopy()">Copy timed shot list</button></div>
+ <label id="videoShotTextLabel" for="videoShotText" hidden>Timed shot list</label><textarea id="videoShotText" rows="7" readonly hidden></textarea>
+ <p id="videoShotStatus" class="studio-muted" role="status">Up to 7 JPEG, PNG or WebP images, 8 MB each.</p>
+ <p class="studio-muted">Shots without a reference use built-in art. Choose the artwork below.</p>
+ <div id="videoArtChoices" class="fc-art-selects"></div>
+ <label class="fc-art-caption"><input id="videoArtCaptions" type="checkbox" checked onchange="videoRefresh(true)"> Show text over the illustrations</label>
+ <label for="videoCaptionLook">Caption style</label><select id="videoCaptionLook" onchange="videoRefresh(true)"><option value="reel">Clean Reels · compact</option><option value="solid">High contrast · white on ink</option></select>
+</details>
+<section class="fc-narration" aria-labelledby="videoVoiceHeading">
+ <h4 id="videoVoiceHeading">Voiceover</h4>
+ <label for="videoVoiceFile">Attach an audio recording</label>
+ <input id="videoVoiceFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg" onchange="vnFile(this)">
+ <details class="fc-utility"><summary>Generate voice from script</summary>
+  <label for="videoNarration">Narration script</label>
+  <textarea id="videoNarration" maxlength="1600" rows="4" oninput="vnEdit()" placeholder="Write up to 175 words, or bring a script from Draft"></textarea>
+  <label for="videoVoiceName">Narrator</label>
+  <select id="videoVoiceName"><option value="Kore">Kore · firm</option><option value="Puck">Puck · upbeat</option></select>
+  <label class="fc-art-caption"><input id="videoVoiceConsent" type="checkbox">Send this script to Gemini. My key is from a free-tier project with billing off.</label>
+  <p class="studio-muted">Voice requests have a separate 12-second pause. Google’s Gemini quota still applies. Gemini can bill if your project has billing on. A local recording needs no API.</p>
+  <button type="button" id="videoGenVoice" onclick="vnGenerate()">Generate voice</button>
+ </details>
+ <p id="videoVoiceStatus" class="studio-muted" role="status">No voiceover attached.</p>
+ <button type="button" id="videoRemoveVoice" onclick="vnClear()" hidden>Remove voiceover</button>
+</section><details class="fc-utility"><summary>Appearance &amp; language</summary><div class="video-form"><label for="videoHandle">Watermark</label><input id="videoHandle" maxlength="35" placeholder="@yourhandle" oninput="videoRefresh()"><label for="videoLang">Language</label><select id="videoLang" onchange="videoRefresh()"><option value="ms">Malay</option><option value="en">English</option></select><label for="videoBg">Classic background color</label><input id="videoBg" type="color" value="#15123a" oninput="videoRefresh()"></div></details></div>
+<div class="fc-monitor"><div class="video-preview"><div class="fc-safe-frame"><canvas id="videoCanvas" width="1080" height="1920" aria-label="Vertical animated video preview"></canvas><div id="videoSafeOutline" class="fc-safe-outline" aria-hidden="true" hidden></div></div></div><label class="fc-guide-control"><input type="checkbox" id="videoSafeArea" onchange="document.getElementById('videoSafeOutline').hidden=!this.checked"> Show approximate Reels safe area (preview only)</label>
+<small id="videoDuration">9:16 · 1080 × 1920</small>
+<label class="sr-only" for="videoSeek">Video timeline</label><input id="videoSeek" type="range" min="0" max="20" step="0.1" value="0" oninput="videoSeekTo(this.value)">
+<div class="studio-actions"><button type="button" onclick="videoPlay()">Play preview</button><button type="button" onclick="videoPause()">Pause</button><button type="button" class="primary" onclick="videoExport()">Export video</button></div>
+<p id="videoStatus" class="studio-muted" role="status">No audio yet. Add a voiceover before exporting.</p>
+<button id="videoSilentExport" type="button" onclick="videoExport(true)" hidden>Export without audio</button>
+<small>MP4 when supported by your browser, otherwise WebM.</small></div></div>
+  <details class="fc-utility"><summary>Renderer files &amp; AI handoff</summary><div class="studio-actions"><button type="button" onclick="videoDownloadSpec()">Download spec JSON</button><button type="button" onclick="videoHandoff()">Copy renderer handoff</button><button type="button" onclick="videoDownloadSkill()">Download renderer skill</button><button type="button" onclick="videoDraft()">Prepare AI workflow</button></div><p class="studio-muted">Preparing a workflow does not launch it. Use the JSON with a separate renderer if your browser cannot export video.</p></details>
+ </section>
+ <details class="studio-card fc-utility"><summary>Trim a local video</summary><p class="studio-muted">Find and export a vertical cut from a video on this device.</p><div class="video-grid"><div class="video-form"><label for="clipFile">Local video file</label><input id="clipFile" type="file" accept="video/*" onchange="clipLoad(this.files[0])"><label for="clipTranscript">Timestamped transcript (SRT / VTT, optional)</label><textarea id="clipTranscript" rows="5" placeholder="Paste subtitles with timestamps"></textarea><input type="file" accept=".srt,.vtt,.txt" aria-label="Import subtitle file" onchange="clipImportSubs(this.files[0])"><label for="clipLength">Target clip length (seconds)</label><select id="clipLength"><option>30</option><option>45</option><option>60</option></select><button class="primary" onclick="clipSuggest()">Find clip candidates</button><p class="foot">Transcript-based heuristic ranking; without subtitles, segments are time-based. Not a prediction of views.</p><div id="clipCandidates" class="dashboard-stack"></div><div class="brief-row"><label>Start (s) <input id="clipStart" type="number" min="0" step=".1" value="0"></label><label>End (s) <input id="clipEnd" type="number" min="0" step=".1" value="30"></label></div><label for="clipCrop">Vertical framing</label><select id="clipCrop" onchange="clipDraw()"><option value="center">Center crop</option><option value="left">Left</option><option value="right">Right</option><option value="fit">Fit with background</option></select><label><input type="checkbox" id="clipCaptions" checked onchange="clipDraw()"> Burn in imported captions</label><div class="actions"><button onclick="clipPreview()">Preview cut</button><button onclick="clipStop()">Stop</button><button class="primary" onclick="clipExport()">Export selected clip</button></div><p id="clipStatus" class="foot" aria-live="polite">Select a local video.</p></div><div class="video-preview"><video id="clipSource" controls playsinline style="width:100%;max-width:320px" onloadedmetadata="clipMeta()" onseeked="clipDraw()" ontimeupdate="clipDraw()"></video><canvas id="clipCanvas" width="720" height="1280" aria-label="Vertical crop preview"></canvas><small>9:16 preview · 720 × 1280</small></div></div></details>
+ <details class="studio-card fc-utility"><summary>Affiliate &amp; organic script builder</summary><p class="studio-muted">Draft platform-ready scripts from your own verified facts.</p><div class="video-form"><label for="campaignMode">Content type</label><select id="campaignMode"><option value="affiliate">Affiliate product</option><option value="business">Own business</option><option value="organic">Organic storytelling</option></select><label for="campaignName">Product / topic / offer</label><input id="campaignName" maxlength="150" placeholder="e.g. Mini desk fan"><label for="campaignFacts">Verified facts, benefits or story details</label><textarea id="campaignFacts" maxlength="3000" placeholder="Add actual details, price only if verified."></textarea><label for="campaignLink">Product / affiliate link (optional)</label><input id="campaignLink" type="url" placeholder="https://..."><div class="brief-row"><label>Language <select id="campaignLang"><option value="ms">Malay</option><option value="en">English</option><option value="id">Indonesian</option></select></label><label>Hook style <select id="campaignHook"><option value="curiosity">Curiosity</option><option value="story">Storytelling</option><option value="problem">Problem / solution</option></select></label></div><div class="actions"><button class="primary" onclick="campaignGenerate()">Generate free drafts</button><button onclick="campaignAI()">Prepare AI workflow</button><button onclick="campaignCopy()">Copy all</button><button onclick="campaignDownload()">Download text</button></div><p class="foot">Local drafts use templates, not a paid AI model. Product scraping and guaranteed virality are not included.</p><div id="campaignOutput" class="dashboard-stack"></div></div></details>
+</section>
+  <section id="fcStepPublish" class="fc-stage" aria-labelledby="fcHeadingPublish" hidden>
+      <section class="studio-card" aria-labelledby="fcHeadingPublish">
+        <div class="studio-card-head"><div><div class="studio-eyebrow">03 / DISTRIBUTION</div><h3 id="fcHeadingPublish" tabindex="-1">Captions &amp; posting</h3></div><span class="studio-chip">Manual</span></div>
+        <p class="studio-muted">Copy the caption for each platform. Mark it as posted only after you publish.</p>
+        <div class="fc-platforms">
+          <details open><summary>YouTube Shorts</summary><label class="sr-only" for="fcCaption-yt">Caption YouTube Shorts</label><textarea id="fcCaption-yt" rows="3" maxlength="1200" placeholder="Title and description"></textarea><div class="studio-actions"><button type="button" onclick="fcCopy('yt')">Copy</button><label class="fc-check"><input type="checkbox" id="fcDone-yt"> Posted</label></div></details>
+          <details><summary>TikTok</summary><label class="sr-only" for="fcCaption-tt">Caption TikTok</label><textarea id="fcCaption-tt" rows="3" maxlength="1200" placeholder="Caption TikTok"></textarea><div class="studio-actions"><button type="button" onclick="fcCopy('tt')">Copy</button><label class="fc-check"><input type="checkbox" id="fcDone-tt"> Posted</label></div></details>
+          <details><summary>Instagram Reels</summary><label class="sr-only" for="fcCaption-ig">Caption Instagram Reels</label><textarea id="fcCaption-ig" rows="3" maxlength="1200" placeholder="Caption Instagram Reels"></textarea><div class="studio-actions"><button type="button" onclick="fcCopy('ig')">Copy</button><label class="fc-check"><input type="checkbox" id="fcDone-ig"> Posted</label></div></details>
+        </div>
+      </section>
+  </section>
+</section>
+
+<section id="panel-video-generation" class="phase-panel" role="tabpanel" aria-labelledby="nav-video-generation" hidden>
+ <div class="studio-banner vg-banner">
+  <div><div class="studio-eyebrow">CREATE / RENDER</div><h2>Video Generation</h2>
+  <p>Turn an idea or reference into an original vertical video with voiceover.</p></div>
+  <div class="studio-badges"><span>9:16</span><span>Voiceover</span><span>Private export</span></div>
+ </div>
+ <div class="vg-workspace">
+  <section class="yr-card" aria-labelledby="yrTitle">
+   <h3 id="yrTitle">Create an original video</h3>
+   <label id="otTopicLabel" for="otTopic">Original topic</label><input id="otTopic" maxlength="90" placeholder="Example: Why does a paper boat float?">
+   <div class="vg-options">
+    <label for="otMotion">Visual style<select id="otMotion" onchange="brUpdate()"><option value="build-reveal">Build &amp; Reveal (animated objects)</option><option value="cutaway">Cinematic Cutaway (2.5D)</option><option value="stick">Stick Figure</option><option value="depth" selected>Depth Explainer</option><option value="illustrated">Illustrated Explainer</option></select></label>
+    <label for="otLanguage">Narration language<select id="otLanguage"><option value="ms">Malay</option><option value="en" selected>English</option></select></label>
+   </div>
+   <div class="ot-flow">
+    <div id="brControls" hidden>
+      <label for="brTopic">Storyboard</label><select id="brTopic" onchange="brTopicChanged()"><option value="custom">Custom Prompt · AI storyboard</option><option value="fries" selected>Why fries get soggy</option><option value="zipper">How a zipper closes</option><option value="boat">Why a paper boat floats</option><option value="watch">Mechanical Watch Cutaway · offline</option><option value="hive">Inside a Honeybee Hive · offline</option></select>
+      <div id="brCustomFields" hidden>
+        <label for="brPrompt">Your prompt</label>
+        <textarea id="brPrompt" oninput="brRememberPrompt()" rows="4" maxlength="850" placeholder="Example: Show how an umbrella opens, with a close-up of the runner pushing the ribs out. Use warm lighting and a clean, cinematic cutaway."></textarea>
+        <label for="brLook">Film look</label>
+        <select id="brLook"><option value="">Default 2.5D</option><option value="blueprint">Engineering Blueprint</option><option value="chalkboard">Chalk Sketch</option><option value="paper-popup">Layered Paper</option><option value="paper-lantern">Paper-cut Lightbox</option><option value="neon-tubes">Neon Night</option></select>
+        <p id="brAppliedReference" class="studio-muted" hidden>Style reference: <strong id="brAppliedName"></strong> <button type="button" id="brClearLook" onclick="brClearReference()">Clear reference</button></p>
+        <label for="brCamera">Camera move</label>
+        <select id="brCamera"><option value="">Default</option><option value="macro">Macro Reveal</option><option value="dolly">Slow Dolly</option><option value="turntable">Turntable Sweep</option></select>
+        <p class="studio-muted">2.5D camera moves inspired by <a href="https://github.com/BeatAPI/awesome-3d-prompts" target="_blank" rel="noopener noreferrer">BeatAPI’s 3D references</a>. No source clips or 3D service are used.</p>
+        <label for="brVoice">Voice for this video</label>
+        <select id="brVoice"><option value="gemini">Gemini voice (works without your PC)</option><option value="windows">Windows voice (connected PC)</option></select>
+        <label class="yr-consent"><input type="checkbox" id="brConsent">Use my connected Gemini key with billing off. Send my prompt for the storyboard and use Gemini for narration only if selected.</label>
+        <p class="studio-muted">One storyboard request. Gemini voice makes one request per scene; Windows voice is local. A mechanical-watch prompt in Default 2.5D uses the ready-made offline cutaway. Office renders original 2.5D art, not photorealistic video. Keep this tab visible until export finishes.</p>
+        <div class="studio-actions"><button type="button" onclick="switchTab('phase4',true)">Gemini connection</button></div>
+      </div>
+      <p class="studio-muted" id="brPresetHelp">Five ready-made stories with built-in English narration. Malay uses Windows voice on a connected PC. Presets make no Gemini requests. Keep this tab visible during MP4 export.</p>
+    </div>
+    <div id="otRendererBox"><label for="otRenderer">Render engine</label>
+    <select id="otRenderer" onchange="vgToolkitChanged()"><option value="toolkit">Agent Video Toolkit · Local script, voice &amp; MP4</option><option value="browser" selected>Browser · Cloud script / optional cloud voice</option></select>
+    <p class="studio-muted" id="otToolkitInfo" hidden>Enter a topic and press Make video. Ollama writes the script, Windows records the narration, and Toolkit renders the MP4 on this PC. No Gemini calls or YouTube analysis in this mode. <button type="button" onclick="switchTab('engine',true)">Local AI Engine connection</button></p>
+    </div>
+    <div id="otCloudControls">
+      <label for="yrLink">YouTube reference (optional)</label><input id="yrLink" type="url" inputmode="url" maxlength="1024" placeholder="https://youtube.com/shorts/…" oninput="yrChange()">
+      <p class="studio-muted">Start with a topic or a public YouTube link. A link guides editing style only; footage and audio are not copied.</p>
+    <label for="otVoiceSource">Voice source</label>
+    <select id="otVoiceSource" onchange="otVoiceChanged()">
+      <option value="auto">Auto: Gemini, then offline</option>
+      <option value="windows">Windows voice (no Gemini voice quota)</option>
+      <option value="bundled">Built-in English voice (fries or zipper)</option>
+      <option value="files">Attach my scene audio</option>
+      <option value="gemini">Gemini only</option>
+    </select>
+    <div id="otFilesBox" hidden>
+      <label for="otVoiceFiles">Scene recordings (in order)</label><input type="file" id="otVoiceFiles" accept="audio/*" multiple onchange="if(otCache)otCache.narrated=null">
+      <p class="studio-muted">Choose one file for each spoken scene. Files are decoded in this browser and are not uploaded.</p>
+    </div>
+    <label class="yr-consent"><input id="otConsent" type="checkbox">Allow reference analysis, script and one voice request per scene using my Gemini key with billing off. Nothing is posted.</label>
+    </div>
+    <div class="studio-actions"><button type="button" class="primary" id="otGenerate" onclick="otRun('auto')">Make video</button><button id="otToolkitCheck" type="button" onclick="vgCheckRecent()">Check Toolkit result</button></div>
+    <p class="studio-muted" id="otStatus" role="status">Creates a new animated video with voiceover. Keep this tab open until the preview is ready.</p>
+    <button id="brHiveFallback" type="button" onclick="brRun('hive')" hidden>Make the offline honeybee video instead</button>
+    <div id="otFallback" hidden><button id="otSkipReference" type="button" onclick="otRun('topic')">Make video without reference analysis</button><p class="studio-muted">Uses your original topic, not the YouTube link. Script and voice still use your Gemini key.</p></div>
+    <div id="otGoogleFallback" hidden>
+      <p class="studio-muted">The reference couldn’t be read. Search by topic on Google, then add a short note or continue without the link. Office does not copy the search results or video.</p>
+      <a id="otGoogleLink" target="_blank" rel="noopener noreferrer">Find references on Google</a>
+    </div>
+    <details id="otReferenceNotesBox"><summary>Optional reference notes</summary><label for="otReferenceNotes">Reference notes for the script</label><textarea id="otReferenceNotes" maxlength="500" rows="3" placeholder="Describe a scene or fact you checked."></textarea></details>
+    <section id="otResult" hidden><h4 id="otResultTitle">Finished video</h4><video id="otPreview" controls playsinline preload="metadata"></video><a id="otDownload">Download finished video</a></section>
+   </div>
+   <details id="otCloudReference"><summary>Advanced: analyze and edit manually</summary>
+   <label class="yr-consent"><input id="yrConsent" type="checkbox">Send only this public link to Gemini. My key is from a free-tier project with billing off.</label>
+   <div class="studio-actions"><button type="button" class="primary" id="yrAnalyze" onclick="yrAnalyze()">Analyze YouTube link</button><button type="button" onclick="yrLoad()">Use link without AI</button><a id="yrOpen" target="_blank" rel="noopener noreferrer" hidden>Open on YouTube</a></div>
+   <p class="studio-muted">Targets the first 45 seconds. Gemini samples frames, not frame by frame. There is a 20-second pause between new link analyses. Google’s Gemini quota still applies. Google can bill a billing-enabled key.</p>
+   <p id="yrStatus" class="studio-muted" role="status"></p>
+   <div id="yrResult" hidden><p id="yrRange" class="studio-muted"></p><p id="yrSummary"></p><ol id="yrCues" class="yr-cues"></ol><strong>Direction for your own footage</strong><p id="yrDirection"></p>
+    <div class="studio-actions"><button type="button" class="primary" id="otFromResult" onclick="otRun('result')">Make video from this reference</button><button type="button" id="yrApply" onclick="yrApply()" disabled>Apply cut timing to Faceless Studio</button><button type="button" onclick="yrCopy()">Copy YouTube edit brief</button></div>
+    <textarea id="yrBrief" aria-label="YouTube edit brief" rows="6" readonly hidden></textarea>
+   </div>
+   </details>
+  </section>
+   <aside class="studio-card vg-notes" aria-label="About this generator">
+    <h3>What you get</h3>
+    <p>One vertical short with scene-aligned captions and narration. Built-in topics use original illustrations; other Depth and Illustrated topics use an animated diagram of the actual script. Preview it here, then download it.</p>
+    <p><strong>Build &amp; Reveal</strong> assembles and opens up original 2.5D objects with timed narration. Pick a ready-made story, or enter your own prompt for an AI storyboard with custom animated objects.</p>
+    <p><strong>Cinematic Cutaway</strong> shows steam and moisture inside fries, or zipper teeth interlocking. Try “why fries soggy?” or “how a zipper works” without a link. These are built-in 2.5D scenes, not photorealistic 3D.</p>
+    <p><strong>Stick Figure</strong> uses a rigged animated character. The motion is preset, not generated for each sentence.</p>
+    <details id="brLibraryPanel" ontoggle="brLibraryOpen()">
+      <summary>Lemo-Opuscar · Film Style Library</summary>
+      <p>Browse 99 styles from <a href="https://github.com/lemomo-ai/lemo-opuscar" target="_blank" rel="noopener noreferrer">Lemo-Opuscar by Lemomo (LemoLab)</a>. All 99 can guide an original 2.5D storyboard in Office. Five have dedicated Office looks. Use the Claude Code brief for the full source style.</p>
+      <label for="brLibraryFilter">Search styles</label><input id="brLibraryFilter" type="search" maxlength="80" placeholder="Blueprint, paper, documentary…" oninput="brSelectLibrary()">
+      <p id="brLibraryCount" class="studio-muted" aria-live="polite"></p>
+      <label for="brLibraryStyles">Reference style</label><select id="brLibraryStyles" onchange="brLibraryChanged()"></select>
+      <p id="brLibraryNote" class="studio-muted"></p>
+      <div class="studio-actions"><button type="button" id="brUseLook" onclick="brApplyLook()">Use in Office</button><button type="button" id="brCopyLook" onclick="brCopyBrief()">Copy Claude brief</button><a id="brStyleSource" hidden target="_blank" rel="noopener noreferrer">View original style</a></div>
+      <textarea id="brLibraryBrief" hidden readonly rows="6" aria-label="Claude film brief"></textarea>
+    </details>
+    <p class="studio-muted">Video Generation requests have a short pause between runs. Google’s Gemini quota still applies. Built-in English voices and Windows voices do not use Gemini speech quota. Windows voice uses the matching language installed on your PC. Keep this browser tab visible while rendering. Nothing is posted automatically.</p>
+    <div class="studio-actions"><button type="button" onclick="switchTab('faceless',true)">Open Faceless Studio</button><button type="button" onclick="switchTab('phase4',true)">Gemini connection</button></div>
+   </aside>
+ </div>
+</section>

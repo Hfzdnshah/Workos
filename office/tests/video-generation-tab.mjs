@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import worker from "../dist/server/index.js";
+const html=await (await worker.fetch(new Request("https://office.test/"),{})).text();
+assert.match(html,/id="nav-video-generation" role="tab" aria-controls="panel-video-generation" onclick="switchTab\('video-generation'\)"/);
+assert.match(html,/id="panel-video-generation" class="phase-panel" role="tabpanel" aria-labelledby="nav-video-generation"/);
+assert.match(html,/location.hash==="#video-generation"/);
+const nav=html.indexOf('id="nav-video-generation"');
+assert.ok(html.indexOf('id="nav-faceless"')<nav&&nav<html.indexOf('id="nav-clipper"'));
+assert.equal((html.match(/id="otGenerate"/g)||[]).length,1);
+assert.ok(html.indexOf('id="otGenerate"')>html.indexOf('id="panel-video-generation"'));
+assert.match(html,/onclick="otRun\('auto'\)">Make video/);
+assert.ok(html.indexOf('id="rmFile"')<html.indexOf('id="panel-video-generation"'));
+console.log("PASS: dedicated accessible sidebar entry, deep link, one generator, unchanged local reference editor.");

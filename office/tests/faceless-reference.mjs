@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const ctx=vm.createContext({fcMotionStarts:(s,n)=>[0,...Array.from({length:n},(_,i)=>Math.round(3+i*(s-7)/n)),s-4]});
+vm.runInContext(fs.readFileSync("worker/studio-reference.js","utf8"),ctx);
+assert.equal(ctx.rmDiff(new Uint8Array([0,0,0,255]),new Uint8Array([255,255,255,255])),1);
+const diffs=Array.from({length:125},(_,i)=>({time:i/25,diff:i===50?.8:i===53?.35:.01}));
+const picks=ctx.rmFindCuts(diffs,0,5);assert.equal(picks.length,1);assert.equal(picks[0].time,2);
+const timeline=ctx.fcRenderStarts({seconds:30,steps:["one","two","three"],referenceCuts:[.415]});
+assert.ok([...timeline].includes(12.45));
+assert.deepEqual([...ctx.fcRenderStarts({seconds:30,steps:["one"],referenceCuts:[]})],[0,3,26]);
+assert.ok([...timeline].every((t,i)=>i===0||t>timeline[i-1]));
+console.log("PASS: detects frame changes, suppresses duplicate cues, preserves timeline order.");

@@ -1,0 +1,10 @@
+import fs from "node:fs";import vm from "node:vm";import assert from "node:assert/strict";
+const html=fs.readFileSync("worker/office.html","utf8");const script=html.split("<script>")[1].split("</script>")[0];
+const els=new Map(),el=id=>{if(!els.has(id))els.set(id,{value:"",innerHTML:"",textContent:"",hidden:false,addEventListener(){},classList:{add(){},remove(){}},reset(){},showModal(){this.open=true},close(){}});return els.get(id)};
+const sb={document:{getElementById:el},localStorage:{getItem:()=>null,setItem(){},removeItem(){}},URL,console,crypto:globalThis.crypto,TextEncoder,Date,setTimeout:()=>0,clearTimeout:()=>{},fetch:async()=>({ok:true,json:async()=>({data:{tasks:[],workflows:[],projects:[],log:[],context:""},version:1})})};vm.createContext(sb);vm.runInContext(script,sb);const run=x=>vm.runInContext(x,sb);
+el("clipTranscript").value="1\n00:00:02,000 --> 00:00:12,000\nWhy does this matter?\n\n2\n00:00:12,000 --> 00:00:24,000\nA useful tip.";
+assert.equal(run('clipParse($("clipTranscript").value).length'),2);
+assert.equal(run('clipRank(clipParse($("clipTranscript").value),90,30)[0].start'),2);
+assert.equal(run('clipRank([],90,30).length'),3);
+assert.equal(run('clipRank([],90,30)[0].score'),null);
+el("campaignName").value="Desk fan";el("campaignFacts").value="USB powered";el("campaignMode").value="affiliate";el("campaignLang").value="ms";el("campaignHook").value="curiosity";const before=run("JSON.stringify(state)");run("campaignGenerate()");assert.match(el("campaignOutput").innerHTML,/USB powered/);assert.match(el("campaignOutput").innerHTML,/komisen/);run("campaignAI()");assert.equal(el("wfType").value,"campaign");assert.equal(run("draftStages.length"),3);assert.equal(run("JSON.stringify(state)"),before);console.log("PASS: timestamp parsing, candidate ranking, transparent fallback, copy drafts, affiliate disclosure, AI workflow draft and unchanged queue.");

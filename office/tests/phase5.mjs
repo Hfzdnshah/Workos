@@ -1,0 +1,27 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const worker=(await import("data:text/javascript;base64,"+fs.readFileSync("dist/server/index.js").toString("base64"))).default;
+const task=(id,agent,status="Backlog",result="")=>({id,title:id,agent,status,result,project:"Test",brief:"Draft evidence"});
+const d={tasks:[task("approved","chatgpt","Done","Original approved result"),task("c","claude"),task("g","gemini")],workflows:[{id:"w",title:"Test",project:"Test",brief:"Goal",created:"now",auto:true,geminiAuto:true,claudeAuto:false,fallbackAuto:true,steps:[{taskId:"approved",dependsOn:[]},{taskId:"c",dependsOn:["approved"]},{taskId:"g",dependsOn:["approved"]}]}],projects:[],context:"",log:[]};
+let row={data_json:JSON.stringify(d),version:26,updated_at:"now"};
+const env={GEMINI_API_KEY:"test",CLAUDE_API_KEY:"test",DB:{prepare(){return{bind(...a){return{first:async()=>row,run:async()=>{if(a[4]!==row.version)return{meta:{changes:0}};row={data_json:a[0],version:a[1],updated_at:a[2]};return{meta:{changes:1}}}}}}}}};
+const req=async(path,method="GET",body)=> (await worker.fetch(new Request("https://office.test"+path,{method,headers:{"oai-authenticated-user-id":"owner",origin:"https://office.test","content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}),env)).json();
+const call=async(name,args={})=>JSON.parse((await req("/mcp","POST",{jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})).result.content[0].text);
+let requests=0;globalThis.fetch=async()=>{requests++;return new Response("",{status:429})};
+assert.equal((await req("/api/phase5")).version,26);
+assert.equal((await req("/api/claude","POST")).status,"paused");assert.equal(requests,0);
+const c=await call("claim_next_task",{agent:"chatgpt"});assert.equal(c.task_id,"c");assert.equal(c.agent,"chatgpt");assert.equal(c.approved_outputs[0].result,"Original approved result");
+assert.equal((await call("submit_task_result",{task_id:"c",lease_id:c.lease_id,result:"Draft"})).stage_status,"Review");
+assert.equal((await req("/api/phase5")).approvals.length,1);
+assert.equal((await req("/api/gemini","POST")).status,"failed");assert.equal(requests,1);
+assert.equal((await req("/api/gemini","POST")).status,"idle");assert.equal(requests,1);
+assert.equal((await req("/api/phase5")).api_attempts_today,1);
+const g=await call("claim_next_task");assert.equal(g.task_id,"g");assert.equal(g.agent,"chatgpt");
+assert.equal(JSON.parse(row.data_json).tasks[0].result,"Original approved result");
+assert.equal((await req("/api/phase5")).events.some(e=>e.message.includes("Fallback:")),true);
+// Budget reservation survives normal client PUT and prevents calls at cap.
+const x=JSON.parse(row.data_json);x.phase5Usage={day:new Date().toISOString().slice(0,10),calls:3};x.tasks[2]=task("g","gemini");x.workflows[0].fallbackAuto=false;row.data_json=JSON.stringify(x);
+const incoming=structuredClone(x);delete incoming.phase5Usage;await req("/api/backup","PUT",{data:incoming,version:row.version});
+assert.equal((await req("/api/phase5")).api_attempts_today,3);
+assert.equal((await req("/api/gemini","POST")).status,"idle");assert.equal(requests,1);
+console.log("PASS: Phase 5 fallback, budget, approval alerts, logs, Claude pause, preservation and quota hold");

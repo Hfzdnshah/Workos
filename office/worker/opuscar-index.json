@@ -1,0 +1,497 @@
+[
+  [
+    "brick-toy",
+    "Brick Toy",
+    "3D & Miniature"
+  ],
+  [
+    "crayon-world",
+    "Crayon World 3D",
+    "3D & Miniature"
+  ],
+  [
+    "glass-product",
+    "Glass Product Render",
+    "3D & Miniature"
+  ],
+  [
+    "isometric-picture-book",
+    "Isometric People Scene",
+    "3D & Miniature"
+  ],
+  [
+    "lowpoly-island",
+    "Low-poly Isometric Island",
+    "3D & Miniature"
+  ],
+  [
+    "memphis-diorama",
+    "Memphis Diorama",
+    "3D & Miniature"
+  ],
+  [
+    "paper-popup",
+    "Paper Pop-up Book",
+    "3D & Miniature"
+  ],
+  [
+    "tilt-shift",
+    "Tilt-Shift Miniature",
+    "3D & Miniature"
+  ],
+  [
+    "rubber-hose",
+    "1930s Rubber Hose Cartoon",
+    "Cartoons"
+  ],
+  [
+    "cel-anime-80s",
+    "80s Cel Anime",
+    "Cartoons"
+  ],
+  [
+    "comic-history",
+    "Comic History Cartoon",
+    "Cartoons"
+  ],
+  [
+    "manga-panels",
+    "Manga Panels",
+    "Cartoons"
+  ],
+  [
+    "midcentury-toon",
+    "Mid-century Cartoon",
+    "Cartoons"
+  ],
+  [
+    "scifi-toon",
+    "Sci-Fi Sitcom Toon",
+    "Cartoons"
+  ],
+  [
+    "map-explainer",
+    "3D Map Explainer",
+    "Data & Maps"
+  ],
+  [
+    "pip-simulation",
+    "Blob Simulation",
+    "Data & Maps"
+  ],
+  [
+    "data-physical",
+    "Data Physicalization",
+    "Data & Maps"
+  ],
+  [
+    "dataviz",
+    "Data Storytelling",
+    "Data & Maps"
+  ],
+  [
+    "white-model",
+    "Projection-Mapped Model",
+    "Data & Maps"
+  ],
+  [
+    "transit-map",
+    "Transit Map",
+    "Data & Maps"
+  ],
+  [
+    "newsreel",
+    "1920s Newsreel",
+    "Edit & Documentary"
+  ],
+  [
+    "news-package",
+    "Broadcast News Package",
+    "Edit & Documentary"
+  ],
+  [
+    "caption-news",
+    "Caption News",
+    "Edit & Documentary"
+  ],
+  [
+    "city-symphony",
+    "City Symphony",
+    "Edit & Documentary"
+  ],
+  [
+    "kino-montage",
+    "Constructivist Montage",
+    "Edit & Documentary"
+  ],
+  [
+    "countdown",
+    "Live Countdown Split-screen",
+    "Edit & Documentary"
+  ],
+  [
+    "telestrator",
+    "Sports Telestrator",
+    "Edit & Documentary"
+  ],
+  [
+    "visual-investigation",
+    "Visual Investigation",
+    "Edit & Documentary"
+  ],
+  [
+    "silent-film",
+    "1920s Silent Film",
+    "Film & Tape"
+  ],
+  [
+    "ascii-crt",
+    "CRT ASCII Terminal",
+    "Film & Tape"
+  ],
+  [
+    "double-exposure",
+    "Double Exposure",
+    "Film & Tape"
+  ],
+  [
+    "backrooms",
+    "Liminal Found Footage",
+    "Film & Tape"
+  ],
+  [
+    "scratch-film",
+    "Scratch Film",
+    "Film & Tape"
+  ],
+  [
+    "pixel-rpg",
+    "16-bit Pixel RPG",
+    "Games"
+  ],
+  [
+    "hd-2d",
+    "2.5D Pixel Art",
+    "Games"
+  ],
+  [
+    "microgame",
+    "Microgame Frenzy",
+    "Games"
+  ],
+  [
+    "game-show",
+    "Rhythm Game Show",
+    "Games"
+  ],
+  [
+    "spy-titles",
+    "60s Spy Title Sequence",
+    "Graphic & Type"
+  ],
+  [
+    "art-deco",
+    "Art Deco",
+    "Graphic & Type"
+  ],
+  [
+    "bauhaus-shapes",
+    "Bauhaus Shapes",
+    "Graphic & Type"
+  ],
+  [
+    "pictogram-motion",
+    "Pictogram Motion",
+    "Graphic & Type"
+  ],
+  [
+    "flat-space-explainer",
+    "Scale Zoom Explainer",
+    "Graphic & Type"
+  ],
+  [
+    "silhouette-rhythm",
+    "Silhouette Rhythm",
+    "Graphic & Type"
+  ],
+  [
+    "swiss-motion",
+    "Swiss Motion Graphics",
+    "Graphic & Type"
+  ],
+  [
+    "text-flash-cuts",
+    "Text Flash Cuts",
+    "Graphic & Type"
+  ],
+  [
+    "archive-lighttable",
+    "Archive Light Table",
+    "Instruments & Evidence"
+  ],
+  [
+    "briefing-board",
+    "Engineering Briefing Board",
+    "Instruments & Evidence"
+  ],
+  [
+    "lidar-survey",
+    "LiDAR Survey",
+    "Instruments & Evidence"
+  ],
+  [
+    "dark-documentary",
+    "Radar Sweep Documentary",
+    "Instruments & Evidence"
+  ],
+  [
+    "satellite-briefing",
+    "Satellite Briefing",
+    "Instruments & Evidence"
+  ],
+  [
+    "security-xray",
+    "Security X-ray",
+    "Instruments & Evidence"
+  ],
+  [
+    "thermal-camera",
+    "Thermal Camera",
+    "Instruments & Evidence"
+  ],
+  [
+    "microscope",
+    "Under the Microscope",
+    "Instruments & Evidence"
+  ],
+  [
+    "circuit-board",
+    "Circuit Board",
+    "Light & Lines"
+  ],
+  [
+    "firefly-pointillism",
+    "Firefly Pointillism",
+    "Light & Lines"
+  ],
+  [
+    "flow-field",
+    "Flow-field Wind Lines",
+    "Light & Lines"
+  ],
+  [
+    "neon-tubes",
+    "Neon Tubes",
+    "Light & Lines"
+  ],
+  [
+    "oscilloscope-math",
+    "Oscilloscope Math",
+    "Light & Lines"
+  ],
+  [
+    "assembly-line-diagram",
+    "Assembly-Line Diagram",
+    "Line Diagrams"
+  ],
+  [
+    "blueprint",
+    "Blueprint",
+    "Line Diagrams"
+  ],
+  [
+    "precise-mechanism",
+    "Color-Coded Mechanism",
+    "Line Diagrams"
+  ],
+  [
+    "teardown",
+    "Exploded Teardown",
+    "Line Diagrams"
+  ],
+  [
+    "instruction-manual",
+    "Instruction Manual Art",
+    "Line Diagrams"
+  ],
+  [
+    "iso-infographic",
+    "Isometric Infographic",
+    "Line Diagrams"
+  ],
+  [
+    "hardcore-info",
+    "Line-Art Cutaway",
+    "Line Diagrams"
+  ],
+  [
+    "pen-plotter",
+    "Pen Plotter",
+    "Line Diagrams"
+  ],
+  [
+    "colored-pencil",
+    "Colored-Pencil Science Illustration",
+    "Painting & Illustration"
+  ],
+  [
+    "crayon-book",
+    "Crayon Picture Book",
+    "Painting & Illustration"
+  ],
+  [
+    "impasto",
+    "Impasto Oil Painting",
+    "Painting & Illustration"
+  ],
+  [
+    "urban-sketch",
+    "Urban Sketch · Pen & Wash",
+    "Painting & Illustration"
+  ],
+  [
+    "watercolor",
+    "Watercolor Brush",
+    "Painting & Illustration"
+  ],
+  [
+    "engraving",
+    "Copperplate Engraving",
+    "Print & Printmaking"
+  ],
+  [
+    "halftone-dossier",
+    "Halftone Dossier",
+    "Print & Printmaking"
+  ],
+  [
+    "pop-art",
+    "Pop Art",
+    "Print & Printmaking"
+  ],
+  [
+    "risograph",
+    "Risograph Print",
+    "Print & Printmaking"
+  ],
+  [
+    "printed-long-take",
+    "Scratchboard Long Take",
+    "Print & Printmaking"
+  ],
+  [
+    "silkscreen-poster",
+    "Silkscreen Travel Poster",
+    "Print & Printmaking"
+  ],
+  [
+    "vintage-collage",
+    "Vintage Engraving Collage",
+    "Print & Printmaking"
+  ],
+  [
+    "woodcut",
+    "Woodcut Print",
+    "Print & Printmaking"
+  ],
+  [
+    "one-bit-dither",
+    "1-bit Dither",
+    "Screens & Interfaces"
+  ],
+  [
+    "dark-keynote",
+    "Dark Tech Keynote",
+    "Screens & Interfaces"
+  ],
+  [
+    "living-screencast",
+    "Mascot Screencast",
+    "Screens & Interfaces"
+  ],
+  [
+    "hologram-hud",
+    "Sci-fi Hologram HUD",
+    "Screens & Interfaces"
+  ],
+  [
+    "spreadsheet",
+    "Spreadsheet Film",
+    "Screens & Interfaces"
+  ],
+  [
+    "desktop-flythrough",
+    "Tabletop App Flythrough",
+    "Screens & Interfaces"
+  ],
+  [
+    "chalkboard",
+    "Chalkboard",
+    "Sketch & Board"
+  ],
+  [
+    "marker-paper",
+    "Marker on Paper",
+    "Sketch & Board"
+  ],
+  [
+    "one-line",
+    "One-line Drawing",
+    "Sketch & Board"
+  ],
+  [
+    "sketchnote",
+    "Sketchnote",
+    "Sketch & Board"
+  ],
+  [
+    "stick-explainer",
+    "Stick-figure Explainer",
+    "Sketch & Board"
+  ],
+  [
+    "ipad-sketch",
+    "Tablet Sketch Explainer",
+    "Sketch & Board"
+  ],
+  [
+    "whiteboard",
+    "Whiteboard Explainer",
+    "Sketch & Board"
+  ],
+  [
+    "ink-wash",
+    "Chinese Ink Wash",
+    "Traditional Crafts"
+  ],
+  [
+    "gilded-illumination",
+    "Gilded Illumination",
+    "Traditional Crafts"
+  ],
+  [
+    "paper-lantern",
+    "Paper-cut Lightbox",
+    "Traditional Crafts"
+  ],
+  [
+    "papercut-red",
+    "Red Paper-cut",
+    "Traditional Crafts"
+  ],
+  [
+    "shadow-puppet",
+    "Shadow Puppetry",
+    "Traditional Crafts"
+  ],
+  [
+    "stained-glass",
+    "Stained Glass",
+    "Traditional Crafts"
+  ],
+  [
+    "ukiyoe",
+    "Ukiyo-e",
+    "Traditional Crafts"
+  ]
+]
