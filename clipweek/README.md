@@ -2,14 +2,17 @@
 
 A local tool modelled on PostMax: upload a long video, and it transcribes it, picks the best moments, cuts captioned vertical clips, drafts a post for each platform, and puts them on a calendar. Nothing goes out until you approve it.
 
-## Run (macOS / Linux / Windows WSL)
-Needs Python 3.10+ and ffmpeg (`brew install ffmpeg` / `sudo apt install ffmpeg`).
+## Run
+**First time:** get the app, then start it.
 ```bash
-cd clipweek
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py          # open http://localhost:8787
+git clone -b claude/sleepy-cannon-5ibplv https://github.com/hfzdnshah/workos.git
 ```
-The first upload downloads the Whisper speech model (~150 MB for `base`).
+```bash
+workos/clipweek/start.sh
+```
+**After that (Mac):** double-click `start.command` in the `clipweek` folder.
+
+It installs what's missing (ffmpeg, Python packages) the first time, starts the app and opens your browser. Close the window to stop it.
 
 ## Optional settings (environment variables)
 | Variable | Effect |

@@ -1,17 +1,16 @@
 # ClipWeek cheatsheet
 
-## Setup (once)
+## Run
+**First time:** get the app, then start it.
 ```bash
-brew install ffmpeg
 git clone -b claude/sleepy-cannon-5ibplv https://github.com/hfzdnshah/workos.git
-cd workos/clipweek && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
-
-## Start (every time)
 ```bash
-cd workos/clipweek && .venv/bin/python app.py
+workos/clipweek/start.sh
 ```
-Open http://localhost:8787. Keep the terminal open; closing it stops the app.
+**After that (Mac):** double-click `start.command` in the `clipweek` folder.
+
+It installs what's missing (ffmpeg, Python packages) the first time, starts the app and opens your browser. Close the window to stop it.
 
 ## Flow
 **Videos → Clips → Draft posts → Calendar → Approve → Post**
@@ -58,7 +57,7 @@ Red warning = you can't approve. Fix it first.
 - **Manual (free):** when a post is due, **Download clip**, then **Copy text**, post it yourself, then **Mark as posted**.
 - **Automatic:** start the app with your Zernio key and approved posts go out on time.
 ```bash
-ZERNIO_API_KEY=your_key .venv/bin/python app.py
+ZERNIO_API_KEY=your_key ./start.sh
 ```
 
 ## Better clip picks
@@ -71,18 +70,18 @@ Then ask Claude:
 
 **Ollama (free, local AI).** Needs Ollama installed and running:
 ```bash
-OLLAMA_MODEL=llama3.1 .venv/bin/python app.py
+OLLAMA_MODEL=llama3.1 ./start.sh
 ```
 
 **More accurate transcripts** (slower):
 ```bash
-WHISPER_MODEL=small .venv/bin/python app.py
+WHISPER_MODEL=small ./start.sh
 ```
 
 ## Fixes
 | Problem | Fix |
 |---|---|
-| Page won't open | The app isn't running. Do **Start**. |
+| Page won't open | The app isn't running. Double-click `start.command`. |
 | No captions | Transcription failed. Read the error on the video card. |
 | Speaker cut off | Switch to the `1:1` shape. |
 | Clip starts mid-word | Change start/end in Clips, then Save. |
